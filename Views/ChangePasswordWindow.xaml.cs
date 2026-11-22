@@ -6,7 +6,13 @@ namespace DriveDesk.Views;
 
 public partial class ChangePasswordWindow : Window
 {
-    public ChangePasswordWindow() => InitializeComponent();
+    public ChangePasswordWindow(bool forced = true)
+    {
+        InitializeComponent();
+        Hint.Text = forced
+            ? "Вы вошли с временным паролем. Задайте свой: от 8 символов, буква и цифра."
+            : "Новый пароль: от 8 символов, буква и цифра, не совпадает с логином.";
+    }
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {

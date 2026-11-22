@@ -14,6 +14,7 @@ public partial class LoginWindow : Window
         DataContext = _vm;
         Pwd.PasswordChanged += (_, _) => _vm.Password = Pwd.Password;
         _vm.LoggedIn += OnLoggedIn;
+        Anim.SlideFadeIn(Form);
     }
 
     private void OnLoggedIn()
@@ -21,7 +22,7 @@ public partial class LoginWindow : Window
         // Курсант/инструктор с временным паролем обязан его сменить
         if (Session.User!.MustChangePassword)
         {
-            var dlg = new ChangePasswordWindow { Owner = this };
+            var dlg = new ChangePasswordWindow(forced: true) { Owner = this };
             if (dlg.ShowDialog() != true)
             {
                 Session.User = null;
