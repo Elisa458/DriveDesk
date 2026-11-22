@@ -20,11 +20,23 @@
 
         <DataGrid x:Name="LessonsGrid" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Дата и время" Binding="{Binding When}" Width="1.3*"/>
-                <DataGridTextColumn Header="Тип" Binding="{Binding Type}" Width="*"/>
-                <DataGridTextColumn Header="Курсант" Binding="{Binding Student}" Width="2*"/>
-                <DataGridTextColumn Header="Инструктор" Binding="{Binding Instructor}" Width="2*"/>
-                <DataGridTextColumn Header="Длительность" Binding="{Binding Duration}" Width="*"/>
+                <DataGridTextColumn Header="Дата и время" Binding="{Binding When}" Width="150"/>
+                <DataGridTextColumn Header="Тип" Binding="{Binding Type}" Width="100"/>
+                <DataGridTextColumn Header="Курсант" Binding="{Binding Student}" Width="2*">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Header="Инструктор" Binding="{Binding Instructor}" Width="2*">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Header="Длит." Binding="{Binding Duration}" Width="90"/>
             </DataGrid.Columns>
         </DataGrid>
     </Grid>
