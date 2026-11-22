@@ -37,6 +37,7 @@ public partial class App : Application
             return;
         }
 
+        ThemeManager.Apply(AppSettings.Current.Theme);
         new LoginWindow().Show();
     }
 }

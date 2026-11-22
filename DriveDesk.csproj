@@ -11,4 +11,8 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.10" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Шрифты встраиваются в exe: на любом ПК интерфейс выглядит одинаково -->
+    <Resource Include="Fonts\*.ttf" />
+  </ItemGroup>
 </Project>
