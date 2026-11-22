@@ -8,6 +8,7 @@ public static class AppPaths
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DriveDesk");
     public static string DbPath => Path.Combine(DataDir, "drivedesk.db");
     public static string LogPath => Path.Combine(DataDir, "error.log");
+    public static string SettingsPath => Path.Combine(DataDir, "settings.json");
 
     public static void Log(Exception ex)
     {
