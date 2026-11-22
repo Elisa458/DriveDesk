@@ -1,0 +1,109 @@
+<Window x:Class="DriveDesk.Views.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:infra="clr-namespace:DriveDesk.Infrastructure"
+        Style="{StaticResource AppWindow}"
+        Title="О программе" Width="540" Height="680"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+    <Window.Resources>
+        <Style x:Key="SwatchBox" TargetType="Border">
+            <Setter Property="Width" Value="52"/>
+            <Setter Property="Height" Value="52"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+        </Style>
+        <Style x:Key="SwatchLabel" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,6,0,0"/>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="28">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Открыть папку данных" Click="OpenFolder_Click" Margin="0,0,10,0"/>
+            <Button Content="Закрыть" Click="Close_Click" IsCancel="True" MinWidth="100"
+                    Style="{StaticResource AccentButton}"/>
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,14,0">
+                <TextBlock Text="DriveDesk" Style="{StaticResource H1}" Foreground="{DynamicResource AccentTextBrush}"/>
+                <TextBlock x:Name="Subtitle" Style="{StaticResource Caption}" Margin="0,4,0,18"/>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Автор" Style="{StaticResource H2}" Margin="0,0,0,12"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="110"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="ФИО" Style="{StaticResource Caption}" Margin="0,0,0,8"/>
+                            <TextBlock Grid.Column="1" Text="{x:Static infra:AppInfo.Author}" Margin="0,0,0,8"/>
+                            <TextBlock Grid.Row="1" Text="Группа" Style="{StaticResource Caption}" Margin="0,0,0,8"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Static infra:AppInfo.Group}" Margin="0,0,0,8"/>
+                            <TextBlock Grid.Row="2" Text="Контакты" Style="{StaticResource Caption}" Margin="0,0,0,8"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Static infra:AppInfo.Contacts}" Margin="0,0,0,8"/>
+                            <TextBlock Grid.Row="3" Text="База данных" Style="{StaticResource Caption}"/>
+                            <TextBlock x:Name="DbPath" Grid.Row="3" Grid.Column="1" TextWrapping="Wrap" FontSize="12"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Технологии" Style="{StaticResource H2}" Margin="0,0,0,10"/>
+                        <TextBlock TextWrapping="Wrap"
+                                   Text="C# · .NET 8 · WPF · MVVM (CommunityToolkit.Mvvm) · SQLite + Entity Framework Core. Пароли хранятся в виде хэша PBKDF2."/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Палитра «Асфальт и разметка»" Style="{StaticResource H2}" Margin="0,0,0,12"/>
+                        <WrapPanel>
+                            <StackPanel Margin="0,0,12,8">
+                                <Border Style="{StaticResource SwatchBox}" Background="{DynamicResource BgBrush}"/>
+                                <TextBlock Text="Фон" Style="{StaticResource SwatchLabel}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,8">
+                                <Border Style="{StaticResource SwatchBox}" Background="{DynamicResource SurfaceBrush}"/>
+                                <TextBlock Text="Карточки" Style="{StaticResource SwatchLabel}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,8">
+                                <Border Style="{StaticResource SwatchBox}" Background="{DynamicResource TextBrush}"/>
+                                <TextBlock Text="Текст" Style="{StaticResource SwatchLabel}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,8">
+                                <Border Style="{StaticResource SwatchBox}" Background="{DynamicResource AccentBrush}"/>
+                                <TextBlock Text="Акцент" Style="{StaticResource SwatchLabel}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,8">
+                                <Border Style="{StaticResource SwatchBox}" Background="{DynamicResource InfoBrush}"/>
+                                <TextBlock Text="Инфо" Style="{StaticResource SwatchLabel}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,8">
+                                <Border Style="{StaticResource SwatchBox}" Background="{DynamicResource SuccessBrush}"/>
+                                <TextBlock Text="Успех" Style="{StaticResource SwatchLabel}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,0,8">
+                                <Border Style="{StaticResource SwatchBox}" Background="{DynamicResource DangerBrush}"/>
+                                <TextBlock Text="Ошибка" Style="{StaticResource SwatchLabel}"/>
+                            </StackPanel>
+                        </WrapPanel>
+                        <TextBlock Text="Manrope Bold: заголовки" FontFamily="{StaticResource HeadingFont}" FontWeight="Bold"
+                                   FontSize="16" Margin="0,8,0,4"/>
+                        <TextBlock Text="Inter Regular: основной текст, цифры в таблицах выровнены" Style="{StaticResource Caption}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
