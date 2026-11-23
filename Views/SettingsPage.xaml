@@ -18,11 +18,23 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                 <StackPanel>
                     <TextBlock Text="Безопасность" Style="{StaticResource H2}"/>
                     <TextBlock Text="Пароль хранится в виде хэша (PBKDF2 + соль)." Style="{StaticResource Caption}" Margin="0,8,0,14"/>
                     <Button Content="Сменить пароль" Click="ChangePassword_Click" HorizontalAlignment="Left"/>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="RulesCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Правила школы" Style="{StaticResource H2}"/>
+                    <TextBlock Text="Минимальный возраст курсанта (лет, от 14 до 30)" Style="{StaticResource Caption}" Margin="0,14,0,6"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox x:Name="MinAgeBox" Width="90" MaxLength="2" PreviewTextInput="Digits_Input"/>
+                        <Button Content="Сохранить" Click="SaveRules_Click" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock x:Name="RulesMsg" FontSize="12" MinHeight="16" Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
         </StackPanel>

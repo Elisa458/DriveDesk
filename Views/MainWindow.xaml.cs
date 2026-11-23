@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using DriveDesk.Data;
 using DriveDesk.Infrastructure;
 using DriveDesk.Services;
+using DriveDesk.ViewModels;
 
 namespace DriveDesk.Views;
 
@@ -60,12 +61,17 @@ public partial class MainWindow : Window
             _ => "Курсанты"
         };
 
-        var defs = new List<NavDef>
+        var defs = new List<NavDef> { new("\uE80F", home, () => new DashboardPage()) };
+        if (role == Role.Admin)
         {
-            new("\uE80F", home, () => new DashboardPage()),
-            new("\uE716", students, () => new StudentsPage()),
-            new("\uE713", "Настройки", () => new SettingsPage()),
-        };
+            defs.Add(new("\uE716", "Курсанты", () => new DirectoryPage(new StudentsDef())));
+            defs.Add(new("\uE77B", "Инструкторы", () => new DirectoryPage(new InstructorsDef())));
+            defs.Add(new("\uE804", "Машины", () => new DirectoryPage(new VehiclesDef())));
+            defs.Add(new("\uE8F1", "Группы", () => new DirectoryPage(new GroupsDef())));
+            defs.Add(new("\uE8EC", "Категории", () => new DirectoryPage(new CategoriesDef())));
+        }
+        else defs.Add(new("\uE716", students, () => new DirectoryPage(new StudentsDef())));
+        defs.Add(new("\uE713", "Настройки", () => new SettingsPage()));
         _home = new Crumb(home, defs[0].Factory);
 
         foreach (var d in defs)
