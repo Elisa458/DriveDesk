@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using DriveDesk.Infrastructure;
+using DriveDesk.Validation;
 
 namespace DriveDesk.Views;
 
@@ -15,6 +17,12 @@ public partial class SettingsPage : UserControl
         DarkRadio.IsChecked = dark;
         LightRadio.IsChecked = !dark;
         NoAnim.IsChecked = !AppSettings.Current.AnimationsEnabled;
+
+        if (Session.IsAdmin)
+        {
+            RulesCard.Visibility = Visibility.Visible;
+            MinAgeBox.Text = AppSettings.Current.MinStudentAge.ToString();
+        }
         _loading = false;
     }
 
@@ -37,6 +45,25 @@ public partial class SettingsPage : UserControl
     {
         var dlg = new ChangePasswordWindow(forced: false) { Owner = Window.GetWindow(this) };
         if (dlg.ShowDialog() == true)
-            MessageBox.Show("Пароль изменён.", "DriveDesk", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageDialog.Show(Window.GetWindow(this), "Готово", "Пароль изменён.");
+    }
+
+    private void Digits_Input(object sender, TextCompositionEventArgs e)
+        => e.Handled = !e.Text.All(char.IsDigit);
+
+    private void SaveRules_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Session.IsAdmin) return;
+        var err = Rules.IntRange(MinAgeBox.Text, 14, 30);
+        if (err != null)
+        {
+            RulesMsg.Text = err;
+            RulesMsg.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
+            return;
+        }
+        AppSettings.Current.MinStudentAge = int.Parse(MinAgeBox.Text);
+        AppSettings.Save();
+        RulesMsg.Text = "Сохранено";
+        RulesMsg.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
     }
 }
