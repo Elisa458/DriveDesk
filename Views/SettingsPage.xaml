@@ -30,10 +30,10 @@
                 <StackPanel>
                     <TextBlock Text="Правила школы" Style="{StaticResource H2}"/>
                     <TextBlock Text="Минимальный возраст курсанта (лет, от 14 до 30)" Style="{StaticResource Caption}" Margin="0,14,0,6"/>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBox x:Name="MinAgeBox" Width="90" MaxLength="2" PreviewTextInput="Digits_Input"/>
-                        <Button Content="Сохранить" Click="SaveRules_Click" Margin="10,0,0,0"/>
-                    </StackPanel>
+                    <TextBox x:Name="MinAgeBox" Width="90" MaxLength="2" HorizontalAlignment="Left" PreviewTextInput="Digits_Input"/>
+                    <TextBlock Text="Отмена занятия курсантом не позднее чем за (часов, от 1 до 72)" Style="{StaticResource Caption}" Margin="0,14,0,6"/>
+                    <TextBox x:Name="CancelHoursBox" Width="90" MaxLength="2" HorizontalAlignment="Left" PreviewTextInput="Digits_Input"/>
+                    <Button Content="Сохранить" Click="SaveRules_Click" HorizontalAlignment="Left" Margin="0,16,0,0"/>
                     <TextBlock x:Name="RulesMsg" FontSize="12" MinHeight="16" Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
