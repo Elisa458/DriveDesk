@@ -85,6 +85,13 @@ public partial class EditDialog : Window
         var kind = f.Kind;
         var tb = new TextBox { MaxLength = MaxLen(kind) };
         if (kind is FieldKind.Plate or FieldKind.Code) tb.CharacterCasing = CharacterCasing.Upper;
+        if (kind == FieldKind.Memo)
+        {
+            tb.TextWrapping = TextWrapping.Wrap;
+            tb.AcceptsReturn = true;
+            tb.MinHeight = 90;
+            tb.VerticalContentAlignment = VerticalAlignment.Top;
+        }
 
         tb.SetBinding(TextBox.TextProperty, new Binding(nameof(FormField.Value))
         {
@@ -143,6 +150,7 @@ public partial class EditDialog : Window
         FieldKind.Plate => 10,
         FieldKind.Code => 3,
         FieldKind.Int => 4,
+        FieldKind.Memo => 200,
         _ => 50
     };
 

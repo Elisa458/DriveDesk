@@ -22,6 +22,7 @@ public partial class SettingsPage : UserControl
         {
             RulesCard.Visibility = Visibility.Visible;
             MinAgeBox.Text = AppSettings.Current.MinStudentAge.ToString();
+            CancelHoursBox.Text = AppSettings.Current.CancelHours.ToString();
         }
         _loading = false;
     }
@@ -55,6 +56,12 @@ public partial class SettingsPage : UserControl
     {
         if (!Session.IsAdmin) return;
         var err = Rules.IntRange(MinAgeBox.Text, 14, 30);
+        if (err != null) err = "Возраст: " + err;
+        else
+        {
+            err = Rules.IntRange(CancelHoursBox.Text, 1, 72);
+            if (err != null) err = "Срок отмены: " + err;
+        }
         if (err != null)
         {
             RulesMsg.Text = err;
@@ -62,6 +69,7 @@ public partial class SettingsPage : UserControl
             return;
         }
         AppSettings.Current.MinStudentAge = int.Parse(MinAgeBox.Text);
+        AppSettings.Current.CancelHours = int.Parse(CancelHoursBox.Text);
         AppSettings.Save();
         RulesMsg.Text = "Сохранено";
         RulesMsg.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");

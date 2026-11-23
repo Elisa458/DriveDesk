@@ -61,7 +61,11 @@ public partial class MainWindow : Window
             _ => "Курсанты"
         };
 
-        var defs = new List<NavDef> { new("\uE80F", home, () => new DashboardPage()) };
+        var defs = new List<NavDef>
+        {
+            new("\uE80F", home, () => new DashboardPage()),
+            new("\uE787", role == Role.Admin ? "Расписание" : "Моё расписание", () => new SchedulePage())
+        };
         if (role == Role.Admin)
         {
             defs.Add(new("\uE716", "Курсанты", () => new DirectoryPage(new StudentsDef())));
