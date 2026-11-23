@@ -14,15 +14,17 @@ public partial class SchedulePage : UserControl
 {
     private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
 
-    private DateTime _weekStart = Monday(DateTime.Today);
+    private DateTime _weekStart;
     private readonly Dictionary<int, LessonItem> _items = new();
     private readonly Dictionary<int, Border> _cards = new();
     private int? _selectedId;
     private readonly bool _ready;
 
-    public SchedulePage()
+    public SchedulePage(DateTime? focusDate = null, int? selectId = null)
     {
         InitializeComponent();
+        _weekStart = Monday(focusDate ?? DateTime.Today);   // переход из сквозного поиска: неделя найденного занятия
+        _selectedId = selectId;
         var role = Session.User!.Role;
         AddBtn.Visibility = role is Role.Admin or Role.Student ? Visibility.Visible : Visibility.Collapsed;
         AddBtn.Content = role == Role.Admin ? "+ Добавить занятие" : "+ Записаться";
@@ -93,6 +95,9 @@ public partial class SchedulePage : UserControl
         }
 
         UpdateButtons();
+        if (_selectedId != null && _cards.TryGetValue(_selectedId.Value, out var selCard))
+            Dispatcher.BeginInvoke(new Action(() => selCard.BringIntoView()),
+                System.Windows.Threading.DispatcherPriority.Loaded);
         Anim.Cascade(_cards.Values, 25);
     }
 
