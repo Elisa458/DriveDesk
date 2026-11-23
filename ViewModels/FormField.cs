@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace DriveDesk.ViewModels;
 
-public enum FieldKind { Text, Name, Phone, Date, Plate, Code, Int, Combo, Check }
+public enum FieldKind { Text, Name, Phone, Date, Plate, Code, Int, Memo, Combo, Check }
 
 public record Option(string Key, string Title);
 
