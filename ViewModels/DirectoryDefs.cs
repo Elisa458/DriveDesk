@@ -353,3 +353,122 @@ public class CategoriesDef : DirectoryDef
     public override SaveResult Save(int? id, FormValues v) => DirectoryService.SaveCategory(id, v);
     public override SaveResult Delete(int id) => DirectoryService.DeleteCategory(id);
 }
+
+// ============================ ЭКЗАМЕНЫ ============================
+public class ExamsDef : DirectoryDef
+{
+    public override string ItemName => "результат экзамена";
+    public override string NewTitle => "Результат экзамена";
+    public override string EditTitle => "Редактирование результата";
+
+    public override IReadOnlyList<Col> Columns { get; } = new List<Col>
+    {
+        new("Курсант", "Student", 2.2),
+        new("Этап", "StageTitle", 1.6),
+        new("Попытка", "Attempt", 0.8),
+        new("Дата", "Date", 1, "dd.MM.yyyy"),
+        new("Баллы", "Score", 0.8),
+        new("Результат", "Result", 1),
+    };
+
+    public override IReadOnlyList<IRow> Load() => ExamService.Load();
+
+    public override List<FormField> BuildForm(int? id)
+    {
+        using var db = new AppDbContext();
+        if (id == null)
+        {
+            var students = Opts(db.Students.OrderBy(s => s.FullName).ToList(), s => s.Id, s => s.FullName);
+            var stages = ExamRules.AllStages.Select(st => new Option(st.ToString(), ExamRules.Title(st))).ToList();
+            return new List<FormField>
+            {
+                new("StudentId", "Курсант", FieldKind.Combo, "", Rules.Selected, options: students),
+                new("Stage", "Этап экзамена", FieldKind.Combo, "", Rules.Selected, options: stages),
+                new("Date", "Дата экзамена", FieldKind.Date, Today, Rules.Date, hint: "дд.мм.гггг"),
+                new("Score", "Баллы", FieldKind.Int, "", s => Rules.IntRange(s, 0, 100),
+                    hint: "теория 0–20, практика 0–100"),
+            };
+        }
+
+        var ex = db.Exams.Find(id.Value);
+        return new List<FormField>
+        {
+            new("Date", "Дата экзамена", FieldKind.Date, D(ex?.Date), Rules.Date, hint: "дд.мм.гггг"),
+            new("Score", "Баллы", FieldKind.Int, ex?.Score.ToString() ?? "", s => Rules.IntRange(s, 0, 100),
+                hint: "теория 0–20, практика 0–100"),
+        };
+    }
+
+    public override SaveResult Save(int? id, FormValues v) => ExamService.Save(id, v);
+    public override SaveResult Delete(int id) => ExamService.Delete(id);
+}
+
+// ============================ ДОПУСК (только просмотр) ============================
+public class AdmissionItem : IRow
+{
+    public int Id { get; init; }
+    public string Title { get; init; } = "";
+    public string Group { get; init; } = "";
+    public string Theory { get; init; } = "";
+    public string Driving { get; init; } = "";
+    public DateTime MedicalUntil { get; init; }
+    public string NextStage { get; init; } = "";
+    public string Status { get; init; } = "";
+}
+
+public class AdmissionDef : DirectoryDef
+{
+    public override string ItemName => "курсанта";
+    public override string NewTitle => "";
+    public override string EditTitle => "";
+    public override bool CanEdit => false;
+
+    public override IReadOnlyList<Col> Columns { get; } = new List<Col>
+    {
+        new("Курсант", "Title", 2),
+        new("Группа", "Group", 0.9),
+        new("Теория, ч", "Theory", 0.9),
+        new("Вождение, ч", "Driving", 1),
+        new("Медсправка до", "MedicalUntil", 1.1, "dd.MM.yyyy"),
+        new("Следующий этап", "NextStage", 1.6),
+        new("Допуск", "Status", 3.2),
+    };
+
+    public override IReadOnlyList<IRow> Load()
+    {
+        var u = Session.User!;
+        using var db = new AppDbContext();
+        IQueryable<Student> q = db.Students;
+        if (u.Role == Role.Student) { var id = u.StudentId; q = q.Where(s => s.Id == id); }
+        else if (u.Role == Role.Instructor) { var id = u.InstructorId; q = q.Where(s => s.InstructorId == id); }
+
+        var rows = new List<IRow>();
+        foreach (var sid in q.OrderBy(s => s.FullName).Select(s => s.Id).ToList())
+        {
+            var p = ProgressService.Evaluate(db, sid);
+            string status;
+            if (p.NextStage == null) status = "Все этапы сданы";
+            else
+            {
+                var bad = ProgressService.Checklist(p.NextStage.Value, p, DateTime.Today).Where(c => !c.Ok).ToList();
+                status = bad.Count == 0 ? "Допущен" : "Нет допуска: " + string.Join("; ", bad.Select(c => c.Detail));
+            }
+            rows.Add(new AdmissionItem
+            {
+                Id = p.StudentId,
+                Title = p.FullName,
+                Group = p.GroupName,
+                Theory = $"{p.TheoryDone:0.#} / {p.TheoryRequired}",
+                Driving = $"{p.DrivingDone:0.#} / {p.DrivingRequired}",
+                MedicalUntil = p.MedicalUntil,
+                NextStage = p.NextStage == null ? "—" : ExamRules.Title(p.NextStage.Value),
+                Status = status
+            });
+        }
+        return rows;
+    }
+
+    public override List<FormField> BuildForm(int? id) => new();
+    public override SaveResult Save(int? id, FormValues v) => SaveResult.Fail("Только просмотр");
+    public override SaveResult Delete(int id) => SaveResult.Fail("Только просмотр");
+}

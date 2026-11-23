@@ -1,0 +1,49 @@
+<UserControl x:Class="DriveDesk.Views.CabinetPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,12,0">
+            <TextBlock x:Name="Greeting" Style="{StaticResource H1}"/>
+            <TextBlock x:Name="SubGreeting" Style="{StaticResource Caption}" Margin="0,4,0,18"/>
+
+            <UniformGrid x:Name="Rings" Rows="1" Margin="-6,0"/>
+
+            <Grid Margin="0,18,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border x:Name="AdmissionCard" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Допуск к экзамену" Style="{StaticResource H2}"/>
+                        <TextBlock x:Name="AdmissionTitle" TextWrapping="Wrap" Margin="0,10,0,0" FontWeight="SemiBold"/>
+                        <StackPanel x:Name="CheckPanel" Margin="0,12,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="HintsCard" Grid.Column="2" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Подсказки" Style="{StaticResource H2}"/>
+                        <StackPanel x:Name="HintsPanel" Margin="0,12,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <TextBlock Text="Мои экзамены" Style="{StaticResource H2}" Margin="0,24,0,10"/>
+            <DataGrid x:Name="ExamsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                      ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Этап" Binding="{Binding StageTitle}" Width="2*"/>
+                    <DataGridTextColumn Header="Попытка" Binding="{Binding Attempt}" Width="*"/>
+                    <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat=dd.MM.yyyy}" Width="*"/>
+                    <DataGridTextColumn Header="Баллы" Binding="{Binding Score}" Width="*"/>
+                    <DataGridTextColumn Header="Результат" Binding="{Binding Result}" Width="*"/>
+                </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock x:Name="NoExams" Text="Результатов экзаменов пока нет." Style="{StaticResource Caption}"
+                       Margin="0,8,0,0" Visibility="Collapsed"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

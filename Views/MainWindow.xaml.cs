@@ -63,7 +63,7 @@ public partial class MainWindow : Window
 
         var defs = new List<NavDef>
         {
-            new("\uE80F", home, () => new DashboardPage()),
+            new("\uE80F", home, () => role == Role.Student ? (UserControl)new CabinetPage() : new DashboardPage()),
             new("\uE787", role == Role.Admin ? "Расписание" : "Моё расписание", () => new SchedulePage())
         };
         if (role == Role.Admin)
@@ -73,8 +73,18 @@ public partial class MainWindow : Window
             defs.Add(new("\uE804", "Машины", () => new DirectoryPage(new VehiclesDef())));
             defs.Add(new("\uE8F1", "Группы", () => new DirectoryPage(new GroupsDef())));
             defs.Add(new("\uE8EC", "Категории", () => new DirectoryPage(new CategoriesDef())));
+            defs.Add(new("\uE8A5", "Экзамены", () => new DirectoryPage(new ExamsDef())));
+            defs.Add(new("\uE73E", "Допуск", () => new DirectoryPage(new AdmissionDef())));
         }
-        else defs.Add(new("\uE716", students, () => new DirectoryPage(new StudentsDef())));
+        else
+        {
+            defs.Add(new("\uE716", students, () => new DirectoryPage(new StudentsDef())));
+            if (role == Role.Instructor)
+            {
+                defs.Add(new("\uE8A5", "Экзамены", () => new DirectoryPage(new ExamsDef())));
+                defs.Add(new("\uE73E", "Допуск", () => new DirectoryPage(new AdmissionDef())));
+            }
+        }
         defs.Add(new("\uE713", "Настройки", () => new SettingsPage()));
         _home = new Crumb(home, defs[0].Factory);
 
