@@ -27,6 +27,10 @@ public abstract class DirectoryDef
     public abstract SaveResult Delete(int id);
     public virtual bool CanEdit => Session.IsAdmin;
 
+    /// <summary>Свойство строки для выпадающего фильтра (null: фильтра нет).</summary>
+    public virtual string? FilterPath => null;
+    public virtual string FilterAll => "Все";
+
     protected static List<Option> Opts<T>(IEnumerable<T> items, Func<T, int> id, Func<T, string> title)
         => items.Select(x => new Option(id(x).ToString(), title(x))).ToList();
 
@@ -48,6 +52,8 @@ public class StudentItem : IRow
 
 public class StudentsDef : DirectoryDef
 {
+    public override string? FilterPath => "Group";
+    public override string FilterAll => "Все группы";
     public override string ItemName => "курсанта";
     public override string NewTitle => "Новый курсант";
     public override string EditTitle => "Редактирование курсанта";
@@ -194,6 +200,8 @@ public class VehicleItem : IRow
 
 public class VehiclesDef : DirectoryDef
 {
+    public override string? FilterPath => "Transmission";
+    public override string FilterAll => "Любая КПП";
     public override string ItemName => "автомобиль";
     public override string NewTitle => "Новый автомобиль";
     public override string EditTitle => "Редактирование автомобиля";
@@ -251,6 +259,8 @@ public class GroupItem : IRow
 
 public class GroupsDef : DirectoryDef
 {
+    public override string? FilterPath => "Category";
+    public override string FilterAll => "Все категории";
     public override string ItemName => "группу";
     public override string NewTitle => "Новая группа";
     public override string EditTitle => "Редактирование группы";
@@ -357,6 +367,8 @@ public class CategoriesDef : DirectoryDef
 // ============================ ЭКЗАМЕНЫ ============================
 public class ExamsDef : DirectoryDef
 {
+    public override string? FilterPath => "Result";
+    public override string FilterAll => "Любой результат";
     public override string ItemName => "результат экзамена";
     public override string NewTitle => "Результат экзамена";
     public override string EditTitle => "Редактирование результата";
@@ -418,6 +430,8 @@ public class AdmissionItem : IRow
 
 public class AdmissionDef : DirectoryDef
 {
+    public override string? FilterPath => "NextStage";
+    public override string FilterAll => "Все этапы";
     public override string ItemName => "курсанта";
     public override string NewTitle => "";
     public override string EditTitle => "";
