@@ -3,11 +3,12 @@ using System.Text.Json;
 
 namespace DriveDesk.Infrastructure;
 
-/// <summary>Пользовательские настройки (тема, анимации), хранятся в settings.json.</summary>
+/// <summary>Настройки (тема, анимации, правила школы), хранятся в settings.json.</summary>
 public class AppSettings
 {
     public string Theme { get; set; } = "Dark";
     public bool AnimationsEnabled { get; set; } = true;
+    public int MinStudentAge { get; set; } = 18;
 
     public static AppSettings Current { get; private set; } = Load();
     public static event Action? Changed;
