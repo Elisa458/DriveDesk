@@ -436,6 +436,7 @@
     <!-- Текст в ячейке: длинное значение обрезается многоточием -->
     <Style x:Key="CellText" TargetType="TextBlock">
         <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
     </Style>
 
     <!-- ===== ComboBox ===== -->
@@ -514,4 +515,9 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!-- Шаблон элемента выпадающего списка: показывает Title, а не имя класса -->
+    <DataTemplate x:Key="OptionTemplate">
+        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+    </DataTemplate>
 </ResourceDictionary>
