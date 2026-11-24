@@ -1,0 +1,41 @@
+<UserControl x:Class="DriveDesk.Views.BackupPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+            <StackPanel>
+                <TextBlock Text="Автоматическое копирование" Style="{StaticResource H2}"/>
+                <CheckBox x:Name="AutoBox" Content="Создавать копию базы при выходе из программы" Margin="0,12,0,0"
+                          Checked="Settings_Changed" Unchecked="Settings_Changed"/>
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <TextBlock Text="Хранить последних копий:" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <TextBox x:Name="KeepBox" Width="70"/>
+                    <Button Content="Сохранить" Click="SaveKeep_Click" Margin="10,0,0,0"/>
+                </StackPanel>
+                <TextBlock x:Name="SettingsMsg" FontSize="12" MinHeight="16" Margin="0,6,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+            <Button Content="Создать копию сейчас" Style="{StaticResource AccentButton}" Click="Create_Click" Margin="0,0,8,0"/>
+            <Button Content="Сохранить копию как…" Click="SaveAs_Click" Margin="0,0,8,0"/>
+            <Button Content="Восстановить из выбранной" Click="RestoreSelected_Click" Margin="0,0,8,0"/>
+            <Button Content="Восстановить из файла…" Click="RestoreFile_Click" Margin="0,0,8,0"/>
+            <Button Content="Открыть папку" Click="OpenFolder_Click"/>
+        </StackPanel>
+
+        <DataGrid x:Name="Table" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Файл" Binding="{Binding Name}" Width="3*"/>
+                <DataGridTextColumn Header="Создана" Binding="{Binding Created, StringFormat='dd.MM.yyyy HH:mm'}" Width="*"/>
+                <DataGridTextColumn Header="Размер, КБ" Binding="{Binding SizeKb}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </Grid>
+</UserControl>
