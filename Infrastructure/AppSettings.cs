@@ -9,7 +9,9 @@ public class AppSettings
     public string Theme { get; set; } = "Dark";
     public bool AnimationsEnabled { get; set; } = true;
     public int MinStudentAge { get; set; } = 18;
-    public int CancelHours { get; set; } = 12;   // отмена курсантом не позднее чем за N часов
+    public int CancelHours { get; set; } = 12;
+    public int BackupKeep { get; set; } = 10;                 // сколько последних копий хранить
+    public bool AutoBackupOnExit { get; set; } = true;        // копия базы при выходе из программы   // отмена курсантом не позднее чем за N часов
 
     public static AppSettings Current { get; private set; } = Load();
     public static event Action? Changed;

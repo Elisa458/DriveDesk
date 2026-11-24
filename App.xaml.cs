@@ -40,4 +40,16 @@ public partial class App : Application
         ThemeManager.Apply(AppSettings.Current.Theme);
         new LoginWindow().Show();
     }
+
+    // Автоматическая резервная копия при выходе из программы
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try
+        {
+            if (Session.HadLogin && AppSettings.Current.AutoBackupOnExit)
+                Services.BackupService.CreateBackup();
+        }
+        catch (Exception ex) { AppPaths.Log(ex); }
+        base.OnExit(e);
+    }
 }

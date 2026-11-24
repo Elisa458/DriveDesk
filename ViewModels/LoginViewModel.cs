@@ -27,6 +27,7 @@ public partial class LoginViewModel : ObservableObject
             return;
         }
         Session.User = result.User;
+        Session.HadLogin = true;
         ErrorText = "";
         LoggedIn?.Invoke();
     }

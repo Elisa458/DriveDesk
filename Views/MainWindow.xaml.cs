@@ -98,6 +98,9 @@ public partial class MainWindow : Window
             _defs.Add(new("exams", "\uE8A5", "Экзамены", () => new DirectoryPage(new ExamsDef())));
             _defs.Add(new("admission", "\uE73E", "Допуск", () => new DirectoryPage(new AdmissionDef())));
         }
+        _defs.Add(new("reports", "\uE896", "Отчёты", () => new ReportsPage()));
+        if (role == Role.Admin)
+            _defs.Add(new("backup", "\uE74E", "Резервные копии", () => new BackupPage()));
         _defs.Add(new("settings", "\uE713", "Настройки", () => new SettingsPage()));
 
         _home = new Crumb(home, _defs[0].Factory);
