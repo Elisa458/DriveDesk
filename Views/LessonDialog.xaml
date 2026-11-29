@@ -21,14 +21,14 @@
             <StackPanel Margin="0,0,14,0">
                 <StackPanel Margin="0,0,0,12">
                     <TextBlock Text="Курсант" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-                    <ComboBox x:Name="CbStudent" DisplayMemberPath="Title" SelectedValuePath="Key"
+                    <ComboBox x:Name="CbStudent" ItemTemplate="{StaticResource OptionTemplate}" SelectedValuePath="Key"
                               SelectionChanged="Student_Changed"/>
                     <TextBlock x:Name="TxtStudent" Visibility="Collapsed" FontWeight="SemiBold"/>
                 </StackPanel>
 
                 <StackPanel Margin="0,0,0,12">
                     <TextBlock Text="Инструктор" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-                    <ComboBox x:Name="CbInstructor" DisplayMemberPath="Title" SelectedValuePath="Key"
+                    <ComboBox x:Name="CbInstructor" ItemTemplate="{StaticResource OptionTemplate}" SelectedValuePath="Key"
                               SelectionChanged="Param_Changed"/>
                     <TextBlock x:Name="TxtInstructor" Visibility="Collapsed" FontWeight="SemiBold" TextWrapping="Wrap"/>
                 </StackPanel>
@@ -41,15 +41,18 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel>
                         <TextBlock Text="Тип занятия" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-                        <ComboBox x:Name="CbType" DisplayMemberPath="Title" SelectedValuePath="Key"
+                        <ComboBox x:Name="CbType" ItemTemplate="{StaticResource OptionTemplate}" SelectedValuePath="Key"
                                   SelectionChanged="Param_Changed"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
                         <TextBlock Text="Длительность" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-                        <ComboBox x:Name="CbDuration" DisplayMemberPath="Title" SelectedValuePath="Key"
+                        <ComboBox x:Name="CbDuration" ItemTemplate="{StaticResource OptionTemplate}" SelectedValuePath="Key"
                                   SelectionChanged="Param_Changed"/>
                     </StackPanel>
                 </Grid>
+
+                <TextBlock x:Name="QuotaHint" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                           MinHeight="16" Margin="0,-4,0,10"/>
 
                 <TextBlock Text="Дата (дд.мм.гггг)" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
                 <TextBox x:Name="TbDate" MaxLength="10" TextChanged="Date_Changed" PreviewTextInput="Date_Input"/>
@@ -57,7 +60,7 @@
                            Foreground="{DynamicResource DangerBrush}"/>
 
                 <TextBlock Text="Свободное время" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
-                <ComboBox x:Name="CbTime" DisplayMemberPath="Title" SelectedValuePath="Key"
+                <ComboBox x:Name="CbTime" ItemTemplate="{StaticResource OptionTemplate}" SelectedValuePath="Key"
                           SelectionChanged="Time_Changed"/>
                 <TextBlock x:Name="SlotsHint" Style="{StaticResource Caption}" TextWrapping="Wrap"
                            MinHeight="16" Margin="0,4,0,0"/>

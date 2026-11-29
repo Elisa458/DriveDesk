@@ -33,6 +33,8 @@
                     <TextBox x:Name="MinAgeBox" Width="90" MaxLength="2" HorizontalAlignment="Left" PreviewTextInput="Digits_Input"/>
                     <TextBlock Text="Отмена занятия курсантом не позднее чем за (часов, от 1 до 72)" Style="{StaticResource Caption}" Margin="0,14,0,6"/>
                     <TextBox x:Name="CancelHoursBox" Width="90" MaxLength="2" HorizontalAlignment="Left" PreviewTextInput="Digits_Input"/>
+                    <CheckBox x:Name="RequirePaymentBox" Content="Для допуска к экзамену нужна полная оплата обучения" Margin="0,16,0,0"
+                              Checked="Pay_Changed" Unchecked="Pay_Changed"/>
                     <Button Content="Сохранить" Click="SaveRules_Click" HorizontalAlignment="Left" Margin="0,16,0,0"/>
                     <TextBlock x:Name="RulesMsg" FontSize="12" MinHeight="16" Margin="0,6,0,0"/>
                 </StackPanel>

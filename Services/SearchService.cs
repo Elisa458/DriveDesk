@@ -148,6 +148,7 @@ public static class SearchService
     {
         LessonStatus.Done => "проведено",
         LessonStatus.Cancelled => "отменено",
+        LessonStatus.Missed => "пропущено",
         _ => "запланировано"
     };
 

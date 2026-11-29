@@ -155,7 +155,7 @@ public static class ReportExporter
                             c2.Item().PaddingBottom(4).Text(table.Title).FontSize(12).Bold();
                             if (table.Rows.Count == 0)
                             {
-                                c2.Item().Text("Нет данных за выбранный период.").FontColor(Colors.Grey.Darken1);
+                                c2.Item().Text(table.EmptyText).FontColor(Colors.Grey.Darken1);
                                 return;
                             }
                             c2.Item().Table(t =>

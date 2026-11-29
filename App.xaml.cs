@@ -26,7 +26,9 @@ public partial class App : Application
             Directory.CreateDirectory(AppPaths.DataDir);
             using var db = new AppDbContext();
             db.Database.EnsureCreated();   // автосоздание БД при первом запуске
+            SchemaUpgrader.Apply(db);      // добавляет новые таблицы и столбцы в уже существующую БД
             Seeder.Seed(db);               // тестовые данные, если БД пустая
+            Seeder.SeedPayments(db);       // тестовые оплаты (один раз)
         }
         catch (Exception ex)
         {

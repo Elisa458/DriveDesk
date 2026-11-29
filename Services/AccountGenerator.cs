@@ -41,7 +41,7 @@ public static class AccountGenerator
         return login;
     }
 
-    private static string MakePassword()
+    public static string MakePassword()
     {
         const string letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
         const string digits = "23456789";

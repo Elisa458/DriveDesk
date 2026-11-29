@@ -47,7 +47,7 @@ public partial class EditDialog : Window
         {
             var chk = new CheckBox { Content = f.Label, Margin = new Thickness(0, 6, 0, 10) };
             chk.SetBinding(ToggleButton.IsCheckedProperty,
-                new Binding(nameof(FormField.Checked)) { Source = f, Mode = BindingMode.TwoWay });
+                new Binding(nameof(FormField.Checked)) { Source = f, ValidatesOnNotifyDataErrors = false, Mode = BindingMode.TwoWay });
             panel.Children.Add(chk);
             return panel;
         }
@@ -62,7 +62,7 @@ public partial class EditDialog : Window
 
         var err = new TextBlock { FontSize = 12, MinHeight = 16, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap };
         err.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
-        err.SetBinding(TextBlock.TextProperty, new Binding(nameof(FormField.ErrorText)) { Source = f });
+        err.SetBinding(TextBlock.TextProperty, new Binding(nameof(FormField.ErrorText)) { Source = f, ValidatesOnNotifyDataErrors = false });
         panel.Children.Add(err);
         return panel;
     }
@@ -72,11 +72,11 @@ public partial class EditDialog : Window
         var cb = new ComboBox
         {
             ItemsSource = f.Options,
-            DisplayMemberPath = nameof(Option.Title),
+            ItemTemplate = (DataTemplate)Application.Current.FindResource("OptionTemplate"),
             SelectedValuePath = nameof(Option.Key)
         };
         cb.SetBinding(Selector.SelectedValueProperty,
-            new Binding(nameof(FormField.Value)) { Source = f, Mode = BindingMode.TwoWay });
+            new Binding(nameof(FormField.Value)) { Source = f, ValidatesOnNotifyDataErrors = false, Mode = BindingMode.TwoWay });
         return cb;
     }
 
@@ -95,14 +95,14 @@ public partial class EditDialog : Window
 
         tb.SetBinding(TextBox.TextProperty, new Binding(nameof(FormField.Value))
         {
-            Source = f,
+            Source = f, ValidatesOnNotifyDataErrors = false,
             Mode = BindingMode.TwoWay,
             UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
         });
         // красная рамка при ошибке
         tb.SetBinding(Control.BorderBrushProperty, new Binding(nameof(FormField.IsInvalid))
         {
-            Source = f,
+            Source = f, ValidatesOnNotifyDataErrors = false,
             Converter = InvalidBrushConverter.Instance
         });
 
@@ -150,6 +150,7 @@ public partial class EditDialog : Window
         FieldKind.Plate => 10,
         FieldKind.Code => 3,
         FieldKind.Int => 4,
+        FieldKind.Money => 10,
         FieldKind.Memo => 200,
         _ => 50
     };
@@ -160,6 +161,7 @@ public partial class EditDialog : Window
         FieldKind.Phone => text.All(c => char.IsDigit(c) || "+ ()-".Contains(c)),
         FieldKind.Date => text.All(c => char.IsDigit(c) || c == '.'),
         FieldKind.Int => text.All(char.IsDigit),
+        FieldKind.Money => text.All(c => char.IsDigit(c) || c == ',' || c == '.'),
         FieldKind.Plate => text.All(c => char.IsLetterOrDigit(c) || c == ' ' || c == '-'),
         FieldKind.Code => text.All(char.IsLetterOrDigit),
         _ => true

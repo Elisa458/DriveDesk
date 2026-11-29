@@ -1,4 +1,5 @@
 using DriveDesk.Data;
+using DriveDesk.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 namespace DriveDesk.Services;
@@ -54,6 +55,9 @@ public class StudentProgress
     public DateTime MedicalUntil { get; init; }
     public HashSet<ExamStage> Passed { get; init; } = new();
     public ExamStage? NextStage { get; init; }
+    public long PriceKop { get; init; }
+    public long PaidKop { get; init; }
+    public long DebtKop => Math.Max(0, PriceKop - PaidKop);
 }
 
 /// <summary>Прогресс курсанта и автоматический допуск к экзаменам по чек-листу.</summary>
@@ -71,6 +75,7 @@ public static class ProgressService
 
         var passed = db.Exams.Where(e => e.StudentId == studentId && e.Passed)
                              .Select(e => e.Stage).ToList().ToHashSet();
+        long paid = db.Payments.Where(x => x.StudentId == studentId).Select(x => x.AmountKop).ToList().Sum();
         ExamStage? next = null;
         foreach (var st in ExamRules.AllStages)
             if (!passed.Contains(st)) { next = st; break; }
@@ -87,7 +92,9 @@ public static class ProgressService
             DrivingRequired = s.Group.Category.DrivingHours,
             MedicalUntil = s.MedicalValidUntil,
             Passed = passed,
-            NextStage = next
+            NextStage = next,
+            PriceKop = s.Group.Category.PriceKop,
+            PaidKop = paid
         };
     }
 
@@ -113,6 +120,9 @@ public static class ProgressService
             list.Add(new("Вождение набрано", ok,
                 $"Вождение: набрано {p.DrivingDone:0.#} из {p.DrivingRequired} ч, не хватает {p.DrivingRequired - p.DrivingDone:0.#} ч"));
         }
+        if (AppSettings.Current.RequirePayment)
+            list.Add(new("Оплата обучения внесена", p.DebtKop == 0,
+                $"Задолженность по оплате: {p.DebtKop / 100m:N2} BYN"));
         bool med = p.MedicalUntil.Date >= examDate.Date;
         list.Add(new("Медсправка действительна", med,
             $"Медсправка действует до {p.MedicalUntil:dd.MM.yyyy}, к дате экзамена {examDate:dd.MM.yyyy} она недействительна"));

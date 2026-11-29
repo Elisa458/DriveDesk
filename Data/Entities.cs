@@ -2,7 +2,7 @@ namespace DriveDesk.Data;
 
 public enum Role { Student, Instructor, Admin }
 public enum LessonType { Theory, Driving }
-public enum LessonStatus { Planned, Done, Cancelled }
+public enum LessonStatus { Planned, Done, Cancelled, Missed }
 public enum ExamStage { InternalTheory, InternalDriving, GaiTheory, GaiTrack, GaiCity }
 
 public class Category
@@ -11,6 +11,7 @@ public class Category
     public string Code { get; set; } = "";
     public int TheoryHours { get; set; }
     public int DrivingHours { get; set; }
+    public long PriceKop { get; set; }          // стоимость обучения в копейках (BYN)
 }
 
 public class StudyGroup
@@ -84,6 +85,7 @@ public class Lesson
     public int DurationMin { get; set; }
     public LessonStatus Status { get; set; }
     public string? Comment { get; set; }
+    public bool IsExtra { get; set; }          // дополнительное занятие сверх нормы часов (оформляет администратор)
 }
 
 public class Exam
@@ -106,4 +108,15 @@ public class AuditLog
     public string Entity { get; set; } = "";
     public string Details { get; set; } = "";
     public DateTime Timestamp { get; set; }
+}
+
+/// <summary>Платёж курсанта. Деньги хранятся в целых копейках: нет ошибок округления.</summary>
+public class Payment
+{
+    public int Id { get; set; }
+    public int StudentId { get; set; }
+    public Student Student { get; set; } = null!;
+    public DateTime Date { get; set; }
+    public long AmountKop { get; set; }
+    public string? Note { get; set; }
 }

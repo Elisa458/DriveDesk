@@ -8,9 +8,15 @@ namespace DriveDesk.Services;
 public record LessonDraft(int StudentId, int InstructorId, LessonType Type, DateTime Start, int DurationMin);
 public record SlotsResult(List<TimeSpan> Slots, string? Problem);
 
+/// <summary>Норма часов вождения: сколько нужно по программе и сколько уже проведено или запланировано.</summary>
+public record DrivingQuota(int RequiredMin, int UsedMin)
+{
+    public int RemainingMin => Math.Max(0, RequiredMin - UsedMin);
+}
+
 /// <summary>
-/// Занятия: запись, перенос, отмена, отметка «проведено», поиск свободного времени.
-/// Конфликты (инструктор, автомобиль, курсант) блокируются здесь, на уровне сервиса.
+/// Занятия: запись, перенос, отмена, отметка «проведено» или «пропущено», поиск свободного времени.
+/// Конфликты (инструктор, автомобиль, курсант) и лимит часов блокируются здесь, на уровне сервиса.
 /// </summary>
 public static class LessonService
 {
@@ -19,6 +25,8 @@ public static class LessonService
 
     private static SaveResult NoRights => SaveResult.Fail("Недостаточно прав для этого действия");
     private static SaveResult Gone => SaveResult.Fail("Занятие не найдено: возможно, его уже удалили");
+
+    private static string Hours(int minutes) => (minutes / 60.0).ToString("0.#");
 
     // ---------- чтение ----------
     public static List<LessonItem> LoadRange(DateTime from, DateTime to)
@@ -32,7 +40,7 @@ public static class LessonService
         return q.OrderBy(l => l.StartTime)
             .Select(l => new
             {
-                l.Id, l.StartTime, l.DurationMin, l.Type, l.Status, l.StudentId, l.InstructorId, l.Comment,
+                l.Id, l.StartTime, l.DurationMin, l.Type, l.Status, l.StudentId, l.InstructorId, l.Comment, l.IsExtra,
                 Student = l.Student.FullName,
                 Instructor = l.Instructor != null ? l.Instructor.FullName : "",
                 Vehicle = l.Vehicle != null ? l.Vehicle.Model + " · " + l.Vehicle.PlateNumber : ""
@@ -42,7 +50,7 @@ public static class LessonService
             {
                 Id = x.Id, Start = x.StartTime, DurationMin = x.DurationMin, Type = x.Type, Status = x.Status,
                 StudentId = x.StudentId, StudentName = x.Student, InstructorId = x.InstructorId,
-                InstructorName = x.Instructor, Vehicle = x.Vehicle, Comment = x.Comment
+                InstructorName = x.Instructor, Vehicle = x.Vehicle, Comment = x.Comment, IsExtra = x.IsExtra
             }).ToList();
     }
 
@@ -57,16 +65,55 @@ public static class LessonService
         {
             Role.Admin => true,
             Role.Instructor => l.InstructorId == u.InstructorId,
-            _ => l.StudentId == u.StudentId
+            // курсант: только своё занятие и не позднее чем за N часов до начала
+            _ => l.StudentId == u.StudentId && (l.Start - DateTime.Now).TotalHours >= AppSettings.Current.CancelHours
         };
     }
 
-    public static bool CanMarkDone(LessonItem l)
+    /// <summary>Почему курсант не может отменить занятие (для подсказки на неактивной кнопке).</summary>
+    public static string? WhyCannotCancel(LessonItem l)
+    {
+        var u = Session.User;
+        if (u == null || l.Status != LessonStatus.Planned) return "Отменить можно только запланированное занятие";
+        if (u.Role == Role.Student && (l.Start - DateTime.Now).TotalHours < AppSettings.Current.CancelHours)
+            return $"Занятие уже началось или до него меньше {AppSettings.Current.CancelHours} ч. Свяжитесь с инструктором или администратором.";
+        return null;
+    }
+
+    private static bool CanMark(LessonItem l)
     {
         var u = Session.User;
         if (u == null || l.Status != LessonStatus.Planned || l.Start > DateTime.Now) return false;
         return u.Role == Role.Admin || (u.Role == Role.Instructor && l.InstructorId == u.InstructorId);
     }
+
+    public static bool CanMarkDone(LessonItem l) => CanMark(l);
+    public static bool CanMarkMissed(LessonItem l) => CanMark(l);
+
+    // ---------- норма часов вождения ----------
+    /// <summary>Считаются проведённые и запланированные занятия по вождению. Отменённые, пропущенные и дополнительные не считаются.</summary>
+    public static DrivingQuota GetQuota(AppDbContext db, int studentId, int? ignoreLessonId = null)
+    {
+        var st = db.Students.Include(s => s.Group).ThenInclude(g => g.Category).First(s => s.Id == studentId);
+        int ignore = ignoreLessonId ?? -1;
+        int used = db.Lessons
+            .Where(l => l.StudentId == studentId && l.Type == LessonType.Driving && !l.IsExtra && l.Id != ignore
+                        && (l.Status == LessonStatus.Planned || l.Status == LessonStatus.Done))
+            .Select(l => l.DurationMin).ToList().Sum();
+        return new DrivingQuota(st.Group.Category.DrivingHours * 60, used);
+    }
+
+    public static DrivingQuota GetQuota(int studentId, int? ignoreLessonId = null)
+    {
+        using var db = new AppDbContext();
+        return GetQuota(db, studentId, ignoreLessonId);
+    }
+
+    private static string QuotaMessage(DrivingQuota q)
+        => $"Программа вождения: проведено и запланировано {Hours(q.UsedMin)} из {Hours(q.RequiredMin)} ч, осталось {Hours(q.RemainingMin)} ч. "
+           + (q.RemainingMin < MinDuration
+               ? "Дополнительные занятия оформляет администратор."
+               : "Выберите меньшую длительность.");
 
     // ---------- конфликты ----------
     private static List<Lesson> LoadDay(AppDbContext db, DateTime date, int studentId, int? instructorId, int? vehicleId, int? ignoreId)
@@ -118,6 +165,15 @@ public static class LessonService
         int? vehicleId = type == LessonType.Driving ? instr.VehicleId : null;
         if (type == LessonType.Driving && vehicleId == null)
             return new(slots, "У инструктора не закреплён автомобиль");
+
+        // курсанту: только вождение и только в пределах нормы часов
+        if (Session.User?.Role == Role.Student)
+        {
+            if (type != LessonType.Driving)
+                return new(slots, "Курсант записывается только на вождение. Теорию назначает администратор.");
+            var quota = GetQuota(db, studentId, ignoreId);
+            if (duration > quota.RemainingMin) return new(slots, QuotaMessage(quota));
+        }
 
         var day = LoadDay(db, date, studentId, instructorId, vehicleId, ignoreId);
         var len = TimeSpan.FromMinutes(duration);
@@ -188,10 +244,24 @@ public static class LessonService
         {
             if (u.StudentId != d.StudentId) return NoRights;
             if (student?.InstructorId != d.InstructorId)
-                return SaveResult.Fail("Записаться можно только к закреплённому за вами инструктору");
+                return SaveResult.Fail("Записаться можно только к закреплённому за вами инструктором");
+            if (d.Type != LessonType.Driving)
+                return SaveResult.Fail("Курсант записывается только на вождение. Теорию назначает администратор.");
         }
 
         var errors = ValidateDraft(db, d, null, out var vehicleId);
+
+        // лимит часов вождения: курсанту нельзя сверх нормы, администратор оформляет дополнительное занятие
+        bool extra = false;
+        if (errors.Count == 0 && d.Type == LessonType.Driving)
+        {
+            var quota = GetQuota(db, d.StudentId);
+            if (d.DurationMin > quota.RemainingMin)
+            {
+                if (u.Role == Role.Student) errors.Add(QuotaMessage(quota));
+                else extra = true;
+            }
+        }
         if (errors.Count > 0) return new(errors);
 
         db.Lessons.Add(new Lesson
@@ -202,10 +272,11 @@ public static class LessonService
             Type = d.Type,
             StartTime = d.Start,
             DurationMin = d.DurationMin,
-            Status = LessonStatus.Planned
+            Status = LessonStatus.Planned,
+            IsExtra = extra
         });
         var r = Commit(db);
-        if (r.Ok) Log("Create", $"Занятие {d.Start:dd.MM.yyyy HH:mm}: {student!.FullName}");
+        if (r.Ok) Log("Create", $"Занятие {d.Start:dd.MM.yyyy HH:mm}{(extra ? " (дополнительное)" : "")}: {student!.FullName}");
         return r;
     }
 
@@ -263,8 +334,8 @@ public static class LessonService
         return r;
     }
 
-    // ---------- отметка «проведено» ----------
-    public static SaveResult MarkDone(int id, string? comment)
+    // ---------- «проведено» и «пропущено» ----------
+    private static SaveResult Mark(int id, LessonStatus status, string? comment)
     {
         var u = Session.User;
         if (u == null || u.Role == Role.Student) return NoRights;
@@ -275,15 +346,18 @@ public static class LessonService
         if (lesson.Status != LessonStatus.Planned)
             return SaveResult.Fail("Отметить можно только запланированное занятие");
         if (lesson.StartTime > DateTime.Now)
-            return SaveResult.Fail("Занятие ещё не началось, отметить его проведённым нельзя");
+            return SaveResult.Fail("Занятие ещё не началось, отметить его нельзя");
 
         comment = comment?.Trim();
         if (comment is { Length: > 200 }) return SaveResult.Fail("Комментарий: не более 200 символов");
 
-        lesson.Status = LessonStatus.Done;
+        lesson.Status = status;
         lesson.Comment = string.IsNullOrEmpty(comment) ? null : comment;
         var r = Commit(db);
-        if (r.Ok) Log("Done", $"Занятие №{id} проведено");
+        if (r.Ok) Log(status == LessonStatus.Done ? "Done" : "Missed", $"Занятие №{id} {(status == LessonStatus.Done ? "проведено" : "пропущено")}");
         return r;
     }
+
+    public static SaveResult MarkDone(int id, string? comment) => Mark(id, LessonStatus.Done, comment);
+    public static SaveResult MarkMissed(int id, string? comment) => Mark(id, LessonStatus.Missed, comment);
 }
