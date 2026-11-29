@@ -129,11 +129,15 @@ public static class Seeder
             "Уверенное движение в городе, поработать над перестроением.",
             "Нужно больше практики на подъёмах."
         };
+        // занятия по будням: по умолчанию у сотрудников суббота и воскресенье выходные
+        var wd = Enumerable.Range(-20, 40).Select(i => today.AddDays(i))
+                           .Where(x => x.DayOfWeek != DayOfWeek.Saturday && x.DayOfWeek != DayOfWeek.Sunday).ToList();
+        int firstDay = wd.FindIndex(x => x >= today) - 7;
         var lessons = new List<Lesson>();
         for (int k = 0; k < 40; k++)
         {
             var s = students[k % 30];
-            var start = today.AddDays(-10 + k / 3).AddHours(9 + (k % 3) * 3);
+            var start = wd[firstDay + k / 3].AddHours(9 + (k % 3) * 3);
             bool past = start < DateTime.Now;
             var status = !past ? LessonStatus.Planned
                        : k % 11 == 0 ? LessonStatus.Cancelled
@@ -241,17 +245,34 @@ public static class Seeder
         };
 
         // все занятия в 17:00 и в разные дни: аудитория одна, пересечений нет
+        var wd = Enumerable.Range(-20, 40).Select(i => today.AddDays(i))
+                           .Where(x => x.DayOfWeek != DayOfWeek.Saturday && x.DayOfWeek != DayOfWeek.Sunday).ToList();
+        int t0 = wd.FindIndex(x => x >= today);
         var list = new List<TheorySession>();
         for (int gi = 0; gi < groups.Count; gi++)
         {
-            list.Add(Make(teacher, topics[gi % topics.Length], today.AddDays(-12 + gi * 2).AddHours(17), new[] { groups[gi] }));
-            list.Add(Make(teacher, topics[(gi + 1) % topics.Length], today.AddDays(2 + gi).AddHours(17), new[] { groups[gi] }));
+            list.Add(Make(teacher, topics[gi % topics.Length], wd[t0 - 8 + gi].AddHours(17), new[] { groups[gi] }));
+            list.Add(Make(teacher, topics[(gi + 1) % topics.Length], wd[t0 + 1 + gi].AddHours(17), new[] { groups[gi] }));
         }
-        list.Add(Make(medic, "Первая помощь", today.AddDays(-1).AddHours(17), groups.Where((g, i) => i is 1 or 2 or 3)));
-        list.Add(Make(medic, "Первая помощь", today.AddDays(9).AddHours(17), groups.Where((g, i) => i is 0 or 4 or 5)));
+        list.Add(Make(medic, "Первая помощь", wd[t0 - 1].AddHours(17), groups.Where((g, i) => i is 1 or 2 or 3)));
+        list.Add(Make(medic, "Первая помощь", wd[t0 + 8].AddHours(17), groups.Where((g, i) => i is 0 or 4 or 5)));
 
         db.TheorySessions.AddRange(list);
         db.AuditLogs.Add(new AuditLog { Action = "SeedTheory", Entity = "Lesson", Details = "Тестовые занятия теории", Timestamp = DateTime.Now });
+        db.SaveChanges();
+    }
+
+    /// <summary>Тестовая блокировка (один раз): у второго инструктора отпуск на следующей неделе.</summary>
+    public static void SeedBlocks(AppDbContext db)
+    {
+        if (db.StaffBlocks.Any()) return;
+        if (db.AuditLogs.Any(a => a.Action == "SeedBlocks")) return;
+        var staff = db.Instructors.Where(i => i.Kind == StaffKind.Instructor).OrderBy(i => i.Id).Skip(1).FirstOrDefault();
+        if (staff == null) return;
+
+        var start = DateTime.Today.AddDays(10);
+        db.StaffBlocks.Add(new StaffBlock { StaffId = staff.Id, StartTime = start, EndTime = start.AddDays(7), Reason = "Отпуск" });
+        db.AuditLogs.Add(new AuditLog { Action = "SeedBlocks", Entity = "Block", Details = "Тестовая блокировка", Timestamp = DateTime.Now });
         db.SaveChanges();
     }
 
