@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DriveDesk.Data;
 using DriveDesk.Infrastructure;
 using DriveDesk.Services;
 
@@ -28,6 +29,12 @@ public partial class LoginViewModel : ObservableObject
         }
         Session.User = result.User;
         Session.HadLogin = true;
+        Session.IsTeacher = false;
+        if (result.User is { Role: Role.Instructor, InstructorId: { } staffId })
+        {
+            using var db = new AppDbContext();
+            Session.IsTeacher = db.Instructors.Find(staffId)?.Kind == StaffKind.Teacher;
+        }
         ErrorText = "";
         LoggedIn?.Invoke();
     }
