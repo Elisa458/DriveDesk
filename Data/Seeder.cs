@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+
 namespace DriveDesk.Data;
 
 public static class Seeder
@@ -9,20 +11,35 @@ public static class Seeder
         var rng = new Random(42);
         var today = DateTime.Today;
 
-        string[] sur = { "Иванов", "Петров", "Сидоров", "Кузнецов", "Ковалёв", "Новиков", "Морозов", "Волков", "Лебедев", "Соколов" };
-        string[] nm = { "Алексей", "Дмитрий", "Максим", "Андрей", "Сергей", "Артём", "Иван", "Никита", "Егор", "Павел" };
-        string[] pat = { "Александрович", "Игоревич", "Сергеевич", "Андреевич", "Викторович", "Николаевич", "Олегович", "Петрович", "Михайлович", "Юрьевич" };
+        // Тестовые ФИО: все разные, с согласованными формами рода
+        string[] studentNames =
+        {
+            "Андреев Павел Сергеевич", "Антонова Елена Викторовна", "Белов Артём Николаевич",
+            "Богданова Алина Игоревна", "Васильев Кирилл Олегович", "Виноградова Мария Андреевна",
+            "Гончаров Денис Александрович", "Громова Ксения Павловна", "Дмитриев Егор Михайлович",
+            "Ермакова Дарья Сергеевна", "Жуков Илья Владимирович", "Зайцева Полина Дмитриевна",
+            "Исаев Роман Анатольевич", "Карпова Анастасия Юрьевна", "Крылов Максим Евгеньевич",
+            "Лазарева Виктория Алексеевна", "Мельников Артур Романович", "Назарова Светлана Игоревна",
+            "Орлов Никита Владиславович", "Павлова Екатерина Олеговна", "Романов Тимур Валерьевич",
+            "Савченко Анна Петровна", "Тихонов Глеб Андреевич", "Ушакова Юлия Николаевна",
+            "Фёдоров Станислав Игоревич", "Харитонова Алёна Максимовна", "Цветков Владимир Артёмович",
+            "Шевченко Ольга Викторовна", "Яковлев Данил Сергеевич", "Ковальчук Вера Анатольевна"
+        };
+        string[] instructorNames =
+        {
+            "Иванов Алексей Петрович", "Кузнецов Дмитрий Андреевич", "Морозов Сергей Николаевич",
+            "Новиков Андрей Викторович", "Соколов Владимир Игоревич", "Лебедев Олег Михайлович"
+        };
         string[] codes = { "29", "33", "44", "25" };
-        string Name(int i) => $"{sur[i % 10]} {nm[(i * 3 + 1) % 10]} {pat[(i * 7 + 2) % 10]}";
         string Phone(int baseN, int i) => $"+375{codes[i % 4]}{baseN + i * 137}";
 
         // ВНИМАНИЕ: часы ориентировочные, перед защитой сверить с программой подготовки
         var cats = new[]
         {
-            new Category { Code = "A", TheoryHours = 20, DrivingHours = 18 },
-            new Category { Code = "B", TheoryHours = 30, DrivingHours = 36 },
-            new Category { Code = "C", TheoryHours = 30, DrivingHours = 40 },
-            new Category { Code = "D", TheoryHours = 30, DrivingHours = 40 },
+            new Category { Code = "A", TheoryHours = 20, DrivingHours = 18, PriceKop = 60000 },
+            new Category { Code = "B", TheoryHours = 30, DrivingHours = 36, PriceKop = 120000 },
+            new Category { Code = "C", TheoryHours = 30, DrivingHours = 40, PriceKop = 160000 },
+            new Category { Code = "D", TheoryHours = 30, DrivingHours = 40, PriceKop = 180000 },
         };
 
         string[] models = { "Lada Granta", "Renault Logan", "Skoda Rapid", "Kia Rio", "VW Polo", "Hyundai Solaris" };
@@ -36,7 +53,7 @@ public static class Seeder
 
         var instructors = Enumerable.Range(0, 6).Select(i => new Instructor
         {
-            FullName = Name(100 + i),
+            FullName = instructorNames[i],
             Phone = Phone(2000000, i),
             Vehicle = vehicles[i]
         }).ToList();
@@ -51,7 +68,7 @@ public static class Seeder
 
         var students = Enumerable.Range(0, 30).Select(i => new Student
         {
-            FullName = Name(i),
+            FullName = studentNames[i],
             Phone = Phone(3000000, i),
             BirthDate = today.AddYears(-(18 + rng.Next(0, 15))).AddDays(-rng.Next(365)),
             Group = groups[i % 4],
@@ -113,6 +130,40 @@ public static class Seeder
         db.Lessons.AddRange(lessons);
         db.Exams.AddRange(exams);
         db.AuditLogs.Add(new AuditLog { Action = "Init", Entity = "Database", Details = "Создана БД и тестовые данные", Timestamp = DateTime.Now });
+        db.SaveChanges();
+    }
+
+    /// <summary>Тестовые оплаты (один раз): у каждого четвёртого курсанта остаётся долг.</summary>
+    public static void SeedPayments(AppDbContext db)
+    {
+        if (db.Payments.Any() || !db.Students.Any()) return;
+        if (db.AuditLogs.Any(a => a.Action == "SeedPayments")) return;
+
+        var today = DateTime.Today;
+        var students = db.Students.Include(s => s.Group).ThenInclude(g => g.Category)
+                         .OrderBy(s => s.Id).ToList();
+        for (int i = 0; i < students.Count; i++)
+        {
+            var s = students[i];
+            long price = s.Group.Category.PriceKop;
+            if (price <= 0) continue;
+            var d1 = s.EnrollDate.AddDays(3);
+            if (d1 > today) d1 = today;
+
+            if (i % 4 == 3)   // частичная оплата: остаётся долг
+            {
+                db.Payments.Add(new Payment { Student = s, Date = d1, AmountKop = price * 60 / 100, Note = "Первый взнос" });
+            }
+            else
+            {
+                var d2 = s.EnrollDate.AddDays(30);
+                if (d2 > today) d2 = today;
+                long half = price / 2;
+                db.Payments.Add(new Payment { Student = s, Date = d1, AmountKop = half, Note = "Первый взнос" });
+                db.Payments.Add(new Payment { Student = s, Date = d2, AmountKop = price - half, Note = "Второй взнос" });
+            }
+        }
+        db.AuditLogs.Add(new AuditLog { Action = "SeedPayments", Entity = "Payment", Details = "Тестовые оплаты", Timestamp = DateTime.Now });
         db.SaveChanges();
     }
 

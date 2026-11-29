@@ -13,6 +13,7 @@ public class AppDbContext : DbContext
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
     public DbSet<Lesson> Lessons => Set<Lesson>();
     public DbSet<Exam> Exams => Set<Exam>();
+    public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder options)
@@ -43,6 +44,9 @@ public class AppDbContext : DbContext
 
         b.Entity<Exam>().HasIndex(e => new { e.StudentId, e.Stage, e.Attempt }).IsUnique();
         b.Entity<Exam>().ToTable(t => t.HasCheckConstraint("CK_Exams_Values", "Attempt >= 1 AND Score >= 0"));
+
+        b.Entity<Payment>().HasIndex(p => p.StudentId);
+        b.Entity<Payment>().ToTable(t => t.HasCheckConstraint("CK_Payments_Amount", "AmountKop > 0"));
 
         // Каскадное удаление запрещено везде: связанные записи удалить нельзя
         foreach (var fk in b.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
