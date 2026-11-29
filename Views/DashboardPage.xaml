@@ -22,14 +22,14 @@
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Дата и время" Binding="{Binding When}" Width="150"/>
                 <DataGridTextColumn Header="Тип" Binding="{Binding Type}" Width="100"/>
-                <DataGridTextColumn Header="Курсант" Binding="{Binding Student}" Width="2*">
+                <DataGridTextColumn Header="Курсант / группы" Binding="{Binding Student}" Width="2*">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
                             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
-                <DataGridTextColumn Header="Инструктор" Binding="{Binding Instructor}" Width="2*">
+                <DataGridTextColumn Header="Инструктор / преподаватель" Binding="{Binding Instructor}" Width="2*">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
                             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>

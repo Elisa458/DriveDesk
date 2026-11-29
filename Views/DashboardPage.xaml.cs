@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using DriveDesk.Data;
 using DriveDesk.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace DriveDesk.Views;
 
@@ -59,6 +60,18 @@ public partial class DashboardPage : UserControl
         int pending = lessons.Count(l => l.Status == LessonStatus.Planned && l.StartTime <= now);   // прошли, но не отмечены
         int plannedToday = lessons.Count(l => l.Status == LessonStatus.Planned && l.StartTime >= now && l.StartTime < now.Date.AddDays(1));
 
+        // занятия теории: преподавателю его, администратору все; инструкторы по вождению теорию не видят
+        IQueryable<TheorySession> sessions = db.TheorySessions;
+        if (u.Role == Role.Instructor)
+        {
+            if (Session.IsTeacher) { var tid = u.InstructorId; sessions = sessions.Where(s => s.TeacherId == tid); }
+            else sessions = sessions.Where(s => false);
+        }
+        plannedWeek += sessions.Count(s => s.Status == LessonStatus.Planned && s.StartTime >= now && s.StartTime < weekEnd);
+        plannedToday += sessions.Count(s => s.Status == LessonStatus.Planned && s.StartTime >= now && s.StartTime < now.Date.AddDays(1));
+        pending += sessions.Count(s => s.Status == LessonStatus.Planned && s.StartTime <= now);
+        done += sessions.Count(s => s.Status == LessonStatus.Done);
+
         switch (u.Role)
         {
             case Role.Admin:
@@ -100,14 +113,28 @@ public partial class DashboardPage : UserControl
             })
             .ToList();
 
-        LessonsGrid.ItemsSource = rows.Select(x => new LessonRow
+        var upcoming = rows.Select(x => (x.StartTime, Row: new LessonRow
         {
             When = x.StartTime.ToString("dd.MM.yyyy HH:mm"),
             Type = x.Type == LessonType.Theory ? "Теория" : "Вождение",
             Student = x.Student,
             Instructor = x.Instructor,
             Duration = $"{x.DurationMin} мин"
-        }).ToList();
+        })).ToList();
+
+        var upcomingSessions = sessions.Include(s => s.Teacher).Include(s => s.Groups).ThenInclude(g => g.Group)
+            .Where(s => s.Status == LessonStatus.Planned && s.StartTime >= now)
+            .OrderBy(s => s.StartTime).Take(10).ToList();
+        foreach (var s in upcomingSessions)
+            upcoming.Add((s.StartTime, new LessonRow
+            {
+                When = s.StartTime.ToString("dd.MM.yyyy HH:mm"),
+                Type = $"Теория · {s.Topic}",
+                Student = string.Join(", ", s.Groups.Select(g => g.Group.Name).OrderBy(n => n)),
+                Instructor = s.Teacher.FullName,
+                Duration = $"{s.DurationMin} мин"
+            }));
+        LessonsGrid.ItemsSource = upcoming.OrderBy(x => x.StartTime).Take(10).Select(x => x.Row).ToList();
 
         // инструктору не нужна колонка «Инструктор»: все занятия его
         if (u.Role == Role.Instructor) LessonsGrid.Columns[3].Visibility = Visibility.Collapsed;
