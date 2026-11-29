@@ -124,3 +124,29 @@ public class Payment
     public long AmountKop { get; set; }
     public string? Note { get; set; }
 }
+
+/// <summary>
+/// Занятие теории. Проводится для одной или нескольких групп сразу, в единственной аудитории,
+/// поэтому два занятия теории не могут пересекаться по времени.
+/// </summary>
+public class TheorySession
+{
+    public int Id { get; set; }
+    public int TeacherId { get; set; }
+    public Instructor Teacher { get; set; } = null!;
+    public string Topic { get; set; } = "";
+    public DateTime StartTime { get; set; }
+    public int DurationMin { get; set; }
+    public LessonStatus Status { get; set; }
+    public string? Comment { get; set; }
+    public List<TheorySessionGroup> Groups { get; set; } = new();
+}
+
+/// <summary>Связь «занятие теории — группа» (на занятии может быть несколько групп).</summary>
+public class TheorySessionGroup
+{
+    public int SessionId { get; set; }
+    public TheorySession Session { get; set; } = null!;
+    public int GroupId { get; set; }
+    public StudyGroup Group { get; set; } = null!;
+}

@@ -14,6 +14,8 @@ public class AppDbContext : DbContext
     public DbSet<Lesson> Lessons => Set<Lesson>();
     public DbSet<Exam> Exams => Set<Exam>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<TheorySession> TheorySessions => Set<TheorySession>();
+    public DbSet<TheorySessionGroup> TheorySessionGroups => Set<TheorySessionGroup>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder options)
@@ -48,8 +50,15 @@ public class AppDbContext : DbContext
         b.Entity<Payment>().HasIndex(p => p.StudentId);
         b.Entity<Payment>().ToTable(t => t.HasCheckConstraint("CK_Payments_Amount", "AmountKop > 0"));
 
+        b.Entity<TheorySessionGroup>().HasKey(x => new { x.SessionId, x.GroupId });
+        b.Entity<TheorySession>().ToTable(t => t.HasCheckConstraint("CK_TheorySessions_Duration", "DurationMin BETWEEN 45 AND 120"));
+
         // Каскадное удаление запрещено везде: связанные записи удалить нельзя
         foreach (var fk in b.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
             fk.DeleteBehavior = DeleteBehavior.Restrict;
+
+        // исключение: при удалении занятия теории удаляются и его связи с группами
+        b.Entity<TheorySessionGroup>().HasOne(x => x.Session).WithMany(s => s.Groups)
+            .HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
     }
 }
