@@ -51,6 +51,8 @@ public static class AuditViewService
         ["Lesson"] = "Занятие",
         ["Exam"] = "Экзамен",
         ["Payment"] = "Оплата",
+        ["Schedule"] = "График работы",
+        ["Block"] = "Блокировка времени",
         ["Database"] = "База данных",
         ["Report"] = "Отчёт"
     };
