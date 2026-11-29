@@ -18,4 +18,10 @@ public class LessonItem
     public string Vehicle { get; init; } = "";
     public string? Comment { get; init; }
     public bool IsExtra { get; init; }
+
+    // занятие теории (для групп)
+    public bool IsSession { get; init; }
+    public int SessionId { get; init; }
+    public string Topic { get; init; } = "";
+    public string GroupsText { get; init; } = "";
 }

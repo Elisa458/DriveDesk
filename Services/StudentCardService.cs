@@ -113,6 +113,19 @@ public static class StudentCardService
             .Where(l => l.StudentId == studentId && l.Status == LessonStatus.Planned && l.StartTime >= now)
             .OrderBy(l => l.StartTime).FirstOrDefault();
 
+        var nextTheory = db.TheorySessions.Include(x => x.Teacher)
+            .Where(x => x.Groups.Any(g => g.GroupId == st.GroupId) && x.Status == LessonStatus.Planned && x.StartTime >= now)
+            .OrderBy(x => x.StartTime).FirstOrDefault();
+        DateTime? nextStart = next?.StartTime;
+        string nextType = next == null ? "" : next.Type == LessonType.Theory ? "теория" : "вождение";
+        string nextWho = TextHelper.ShortName(next?.Instructor?.FullName);
+        if (nextTheory != null && (nextStart == null || nextTheory.StartTime < nextStart))
+        {
+            nextStart = nextTheory.StartTime;
+            nextType = "теория";
+            nextWho = TextHelper.ShortName(nextTheory.Teacher.FullName);
+        }
+
         var data = new StudentCardData
         {
             Id = st.Id,
@@ -130,9 +143,9 @@ public static class StudentCardService
             Lessons = lessons,
             Remarks = remarks,
             Payments = payments,
-            NextLessonStart = next?.StartTime,
-            NextLessonType = next == null ? "" : next.Type == LessonType.Theory ? "теория" : "вождение",
-            NextLessonInstructor = TextHelper.ShortName(next?.Instructor?.FullName)
+            NextLessonStart = nextStart,
+            NextLessonType = nextType,
+            NextLessonInstructor = nextWho
         };
         return new(data, null);
     }

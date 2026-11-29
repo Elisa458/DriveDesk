@@ -37,7 +37,7 @@ public static class LessonService
         if (u.Role == Role.Student) { var id = u.StudentId; q = q.Where(l => l.StudentId == id); }
         else if (u.Role == Role.Instructor) { var id = u.InstructorId; q = q.Where(l => l.InstructorId == id); }
 
-        return q.OrderBy(l => l.StartTime)
+        var items = q.OrderBy(l => l.StartTime)
             .Select(l => new
             {
                 l.Id, l.StartTime, l.DurationMin, l.Type, l.Status, l.StudentId, l.InstructorId, l.Comment, l.IsExtra,
@@ -52,6 +52,10 @@ public static class LessonService
                 StudentId = x.StudentId, StudentName = x.Student, InstructorId = x.InstructorId,
                 InstructorName = x.Instructor, Vehicle = x.Vehicle, Comment = x.Comment, IsExtra = x.IsExtra
             }).ToList();
+
+        // занятия теории для групп показываются в том же расписании
+        items.AddRange(TheoryService.LoadItems(db, from, to));
+        return items.OrderBy(i => i.Start).ToList();
     }
 
     // ---------- что можно делать (для кнопок; сервис проверяет права ещё раз) ----------
@@ -59,6 +63,7 @@ public static class LessonService
 
     public static bool CanCancel(LessonItem l)
     {
+        if (l.IsSession) return TheoryService.CanCancel(l);
         var u = Session.User;
         if (u == null || l.Status != LessonStatus.Planned) return false;
         return u.Role switch
@@ -73,6 +78,7 @@ public static class LessonService
     /// <summary>Почему курсант не может отменить занятие (для подсказки на неактивной кнопке).</summary>
     public static string? WhyCannotCancel(LessonItem l)
     {
+        if (l.IsSession) return "Занятие теории отменяет преподаватель или администратор";
         var u = Session.User;
         if (u == null || l.Status != LessonStatus.Planned) return "Отменить можно только запланированное занятие";
         if (u.Role == Role.Student && (l.Start - DateTime.Now).TotalHours < AppSettings.Current.CancelHours)
@@ -87,8 +93,8 @@ public static class LessonService
         return u.Role == Role.Admin || (u.Role == Role.Instructor && l.InstructorId == u.InstructorId);
     }
 
-    public static bool CanMarkDone(LessonItem l) => CanMark(l);
-    public static bool CanMarkMissed(LessonItem l) => CanMark(l);
+    public static bool CanMarkDone(LessonItem l) => l.IsSession ? TheoryService.CanMarkDone(l) : CanMark(l);
+    public static bool CanMarkMissed(LessonItem l) => !l.IsSession && CanMark(l);   // «пропущено» относится к вождению
 
     // ---------- норма часов вождения ----------
     /// <summary>Считаются проведённые и запланированные занятия по вождению. Отменённые, пропущенные и дополнительные не считаются.</summary>
@@ -185,12 +191,15 @@ public static class LessonService
         }
 
         var day = LoadDay(db, date, studentId, instructorId, vehicleId, ignoreId);
+        var groupId = db.Students.Where(s => s.Id == studentId).Select(s => s.GroupId).First();
+        var theory = TheoryService.SessionsOnDay(db, date, groupId);   // у группы в это время теория
         var len = TimeSpan.FromMinutes(duration);
         for (var t = TimeSpan.FromHours(OpenHour); t + len <= TimeSpan.FromHours(CloseHour); t += TimeSpan.FromMinutes(StepMin))
         {
             var start = date.Date + t;
             if (start <= now) continue;
-            if (FindConflicts(day, start, duration, studentId, instructorId, vehicleId).Count == 0)
+            bool theoryBusy = theory.Any(s => start < s.StartTime.AddMinutes(s.DurationMin) && start.AddMinutes(duration) > s.StartTime);
+            if (!theoryBusy && FindConflicts(day, start, duration, studentId, instructorId, vehicleId).Count == 0)
                 slots.Add(t);
         }
         return new(slots, null);
@@ -236,6 +245,15 @@ public static class LessonService
         if (e.Count == 0)
             e.AddRange(FindConflicts(LoadDay(db, d.Start, d.StudentId, d.InstructorId, vehicleId, ignoreId),
                                      d.Start, d.DurationMin, d.StudentId, d.InstructorId, vehicleId));
+
+        // у группы курсанта в это время не должно быть теории
+        if (e.Count == 0)
+            foreach (var s in TheoryService.SessionsOnDay(db, d.Start, student.GroupId))
+            {
+                var se = s.StartTime.AddMinutes(s.DurationMin);
+                if (d.Start < se && end > s.StartTime)
+                    e.Add($"У группы в это время теория «{s.Topic}» ({s.StartTime:HH:mm}–{se:HH:mm})");
+            }
         return e;
     }
 

@@ -73,6 +73,12 @@ public static class ProgressService
         double theory = done.Where(x => x.Type == LessonType.Theory).Sum(x => x.DurationMin) / 60.0;
         double driving = done.Where(x => x.Type == LessonType.Driving).Sum(x => x.DurationMin) / 60.0;
 
+        // теория проводится для групп: считаются проведённые занятия группы после зачисления курсанта
+        var enrolled = s.EnrollDate.Date;
+        theory += db.TheorySessionGroups
+            .Where(x => x.GroupId == s.GroupId && x.Session.Status == LessonStatus.Done && x.Session.StartTime >= enrolled)
+            .Select(x => x.Session.DurationMin).ToList().Sum() / 60.0;
+
         var passed = db.Exams.Where(e => e.StudentId == studentId && e.Passed)
                              .Select(e => e.Stage).ToList().ToHashSet();
         long paid = db.Payments.Where(x => x.StudentId == studentId).Select(x => x.AmountKop).ToList().Sum();
