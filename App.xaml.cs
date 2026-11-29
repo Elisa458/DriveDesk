@@ -27,6 +27,16 @@ public partial class App : Application
             using var db = new AppDbContext();
             db.Database.EnsureCreated();   // автосоздание БД при первом запуске
             SchemaUpgrader.Apply(db);      // добавляет новые таблицы и столбцы в уже существующую БД
+            if (SchemaUpgrader.IsOutdated(db))
+            {
+                MessageBox.Show(
+                    "База данных создана старой версией программы и не подходит для этой версии.\n\n" +
+                    "Закройте программу и удалите файлы drivedesk, drivedesk.db-shm и drivedesk.db-wal " +
+                    "в папке %LocalAppData%\\DriveDesk, затем запустите программу снова: база создастся заново.",
+                    "DriveDesk", MessageBoxButton.OK, MessageBoxImage.Information);
+                Shutdown();
+                return;
+            }
             Seeder.Seed(db);               // тестовые данные, если БД пустая
             Seeder.SeedPayments(db);       // тестовые оплаты (один раз)
         }

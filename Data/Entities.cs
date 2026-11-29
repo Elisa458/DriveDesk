@@ -3,6 +3,7 @@ namespace DriveDesk.Data;
 public enum Role { Student, Instructor, Admin }
 public enum LessonType { Theory, Driving }
 public enum LessonStatus { Planned, Done, Cancelled, Missed }
+public enum StaffKind { Instructor, Teacher }   // инструктор (вождение) или преподаватель (теория)
 public enum ExamStage { InternalTheory, InternalDriving, GaiTheory, GaiTrack, GaiCity }
 
 public class Category
@@ -29,6 +30,8 @@ public class Vehicle
     public string Model { get; set; } = "";
     public string PlateNumber { get; set; } = "";
     public string Transmission { get; set; } = "";
+    public int CategoryId { get; set; }
+    public Category Category { get; set; } = null!;
 }
 
 public class Instructor
@@ -36,6 +39,7 @@ public class Instructor
     public int Id { get; set; }
     public string FullName { get; set; } = "";
     public string Phone { get; set; } = "";
+    public StaffKind Kind { get; set; } = StaffKind.Instructor;
     public int? VehicleId { get; set; }
     public Vehicle? Vehicle { get; set; }
 }

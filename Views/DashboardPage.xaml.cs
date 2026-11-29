@@ -63,12 +63,12 @@ public partial class DashboardPage : UserControl
         {
             case Role.Admin:
                 AddCard("Курсанты", students.Count().ToString(), "в базе");
-                AddCard("Инструкторы", db.Instructors.Count().ToString(), "в штате");
+                AddCard("Сотрудники", db.Instructors.Count().ToString(), "инструкторы и преподаватели");
                 AddCard("Занятий на неделе", plannedWeek.ToString(), "запланировано");
                 AddCard("Экзамены сданы", passed.ToString(), $"из {attempts} попыток");
                 break;
             case Role.Instructor:
-                AddCard("Мои курсанты", students.Count().ToString(), "в работе");
+                if (!Session.IsTeacher) AddCard("Мои курсанты", students.Count().ToString(), "в работе");
                 AddCard("Занятий сегодня", plannedToday.ToString(), "ещё впереди");
                 AddCard("Ждут отметки", pending.ToString(), "прошли, не закрыты");
                 AddCard("Занятий на неделе", plannedWeek.ToString(), "запланировано");

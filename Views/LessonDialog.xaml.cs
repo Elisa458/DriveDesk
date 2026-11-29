@@ -6,6 +6,7 @@ using DriveDesk.Infrastructure;
 using DriveDesk.Services;
 using DriveDesk.Validation;
 using DriveDesk.ViewModels;
+using Microsoft.EntityFrameworkCore;
 
 namespace DriveDesk.Views;
 
@@ -22,6 +23,12 @@ public partial class LessonDialog : Window
     private int? _fixedInstructorId;
     private bool _loading = true;
     private int _prevDateLen;
+
+    // сотрудники и категории групп: список инструкторов зависит от типа занятия и курсанта
+    private sealed record Staff(int Id, string Name, StaffKind Kind, int? CategoryId);
+    private readonly List<Staff> _staff = new();
+    private readonly Dictionary<int, int> _studentCategory = new();
+    private bool _updatingInstr;
 
     public DateTime? ResultStart { get; private set; }
 
@@ -44,11 +51,15 @@ public partial class LessonDialog : Window
         {
             if (_admin)
             {
-                var students = db.Students.OrderBy(s => s.FullName).ToList();
-                foreach (var s in students) _studentInstructor[s.Id] = s.InstructorId;
+                var students = db.Students.Include(s => s.Group).OrderBy(s => s.FullName).ToList();
+                foreach (var s in students)
+                {
+                    _studentInstructor[s.Id] = s.InstructorId;
+                    _studentCategory[s.Id] = s.Group.CategoryId;
+                }
                 CbStudent.ItemsSource = students.Select(s => new Option(s.Id.ToString(), s.FullName)).ToList();
-                CbInstructor.ItemsSource = db.Instructors.OrderBy(i => i.FullName).ToList()
-                    .Select(i => new Option(i.Id.ToString(), i.FullName)).ToList();
+                _staff.AddRange(db.Instructors.Include(i => i.Vehicle).OrderBy(i => i.FullName).ToList()
+                    .Select(i => new Staff(i.Id, i.FullName, i.Kind, i.Vehicle?.CategoryId)));
             }
             else
             {
@@ -71,8 +82,9 @@ public partial class LessonDialog : Window
         if (existing != null)
         {
             CbStudent.SelectedValue = existing.StudentId.ToString();
-            CbInstructor.SelectedValue = existing.InstructorId?.ToString();
             CbType.SelectedValue = existing.Type.ToString();
+            UpdateInstructorOptions();
+            CbInstructor.SelectedValue = existing.InstructorId?.ToString();
             CbDuration.SelectedValue = existing.DurationMin.ToString();
             TbDate.Text = existing.Start.ToString("dd.MM.yyyy");
             preferTime = existing.Start.ToString("HH:mm");
@@ -85,7 +97,7 @@ public partial class LessonDialog : Window
             if (_admin && CbStudent.Items.Count > 0)
             {
                 CbStudent.SelectedIndex = 0;
-                SetInstructorFromStudent();
+                UpdateInstructorOptions();
             }
         }
 
@@ -111,11 +123,54 @@ public partial class LessonDialog : Window
     private void Student_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
-        SetInstructorFromStudent();
+        UpdateInstructorOptions();
         Refresh();
     }
 
-    private void Param_Changed(object sender, SelectionChangedEventArgs e) => Refresh();
+    private void Param_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingInstr) return;
+        Refresh();
+    }
+
+    private void Type_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || _updatingInstr) return;
+        UpdateInstructorOptions();
+        Refresh();
+    }
+
+    /// <summary>
+    /// Вождение: только инструкторы категории группы курсанта. Теория: только преподаватели.
+    /// Так в списке нельзя выбрать неподходящего сотрудника.
+    /// </summary>
+    private void UpdateInstructorOptions()
+    {
+        if (!_admin) return;
+        var type = TypeValue;
+        int? category = StudentIdValue is { } sid && _studentCategory.TryGetValue(sid, out var c) ? c : null;
+        var previous = CbInstructor.SelectedValue as string;
+
+        var list = _staff
+            .Where(x => type == LessonType.Theory
+                ? x.Kind == StaffKind.Teacher
+                : x.Kind == StaffKind.Instructor && (category == null || x.CategoryId == category))
+            .Select(x => new Option(x.Id.ToString(), x.Name)).ToList();
+
+        _updatingInstr = true;
+        try
+        {
+            CbInstructor.ItemsSource = list;
+            string? pick = null;
+            if (previous != null && list.Any(o => o.Key == previous)) pick = previous;
+            else if (type == LessonType.Driving && StudentIdValue is { } s2
+                     && _studentInstructor.TryGetValue(s2, out var iid) && iid != null
+                     && list.Any(o => o.Key == iid.ToString())) pick = iid.ToString();
+            else if (list.Count == 1) pick = list[0].Key;
+            if (pick != null) CbInstructor.SelectedValue = pick;
+        }
+        finally { _updatingInstr = false; }
+    }
 
     private void Date_Input(object sender, TextCompositionEventArgs e)
         => e.Handled = !e.Text.All(c => char.IsDigit(c) || c == '.');

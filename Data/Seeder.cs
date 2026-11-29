@@ -25,10 +25,15 @@ public static class Seeder
             "Фёдоров Станислав Игоревич", "Харитонова Алёна Максимовна", "Цветков Владимир Артёмович",
             "Шевченко Ольга Викторовна", "Яковлев Данил Сергеевич", "Ковальчук Вера Анатольевна"
         };
-        string[] instructorNames =
+        // 8 инструкторов (вождение: у каждого своя машина и категория) и 2 преподавателя (теория)
+        string[] staffNames =
         {
-            "Иванов Алексей Петрович", "Кузнецов Дмитрий Андреевич", "Морозов Сергей Николаевич",
-            "Новиков Андрей Викторович", "Соколов Владимир Игоревич", "Лебедев Олег Михайлович"
+            "Иванов Алексей Петрович", "Кузнецов Дмитрий Андреевич",                                   // A
+            "Морозов Сергей Николаевич", "Новиков Андрей Викторович",
+            "Соколов Владимир Игоревич", "Лебедев Олег Михайлович",                                    // B
+            "Козлов Игорь Анатольевич",                                                                // C
+            "Орехов Виктор Степанович",                                                                // D
+            "Смирнова Татьяна Ивановна", "Лукашевич Елена Петровна"                                    // преподаватели
         };
         string[] codes = { "29", "33", "44", "25" };
         string Phone(int baseN, int i) => $"+375{codes[i % 4]}{baseN + i * 137}";
@@ -42,46 +47,71 @@ public static class Seeder
             new Category { Code = "D", TheoryHours = 30, DrivingHours = 40, PriceKop = 180000 },
         };
 
-        string[] models = { "Lada Granta", "Renault Logan", "Skoda Rapid", "Kia Rio", "VW Polo", "Hyundai Solaris" };
-        string[] letters = { "AB", "KM", "EH", "PT", "XO", "MM" };
-        var vehicles = Enumerable.Range(0, 6).Select(i => new Vehicle
+        var vehicles = new[]
         {
-            Model = models[i],
-            PlateNumber = $"{1100 + i * 111} {letters[i]}-7",
-            Transmission = i % 3 == 2 ? "АКПП" : "МКПП"
-        }).ToList();
+            new Vehicle { Model = "Honda CB 400", PlateNumber = "2101 AB-7", Transmission = "МКПП", Category = cats[0] },
+            new Vehicle { Model = "Suzuki GS 500", PlateNumber = "2202 KM-7", Transmission = "МКПП", Category = cats[0] },
+            new Vehicle { Model = "Lada Granta", PlateNumber = "1100 EH-7", Transmission = "МКПП", Category = cats[1] },
+            new Vehicle { Model = "Renault Logan", PlateNumber = "1211 KM-7", Transmission = "МКПП", Category = cats[1] },
+            new Vehicle { Model = "Skoda Rapid", PlateNumber = "1322 PT-7", Transmission = "АКПП", Category = cats[1] },
+            new Vehicle { Model = "Kia Rio", PlateNumber = "1433 XO-7", Transmission = "МКПП", Category = cats[1] },
+            new Vehicle { Model = "МАЗ-5336", PlateNumber = "3301 MM-7", Transmission = "МКПП", Category = cats[2] },
+            new Vehicle { Model = "МАЗ-103", PlateNumber = "4401 CT-7", Transmission = "МКПП", Category = cats[3] },
+        };
 
-        var instructors = Enumerable.Range(0, 6).Select(i => new Instructor
-        {
-            FullName = instructorNames[i],
-            Phone = Phone(2000000, i),
-            Vehicle = vehicles[i]
-        }).ToList();
+        var staff = new List<Instructor>();
+        for (int i = 0; i < 8; i++)
+            staff.Add(new Instructor { FullName = staffNames[i], Phone = Phone(2000000, i), Kind = StaffKind.Instructor, Vehicle = vehicles[i] });
+        for (int i = 8; i < 10; i++)
+            staff.Add(new Instructor { FullName = staffNames[i], Phone = Phone(2000000, i), Kind = StaffKind.Teacher });
 
         var groups = new[]
         {
+            new StudyGroup { Name = "A-26-01", Category = cats[0], StartDate = today.AddDays(-30) },
             new StudyGroup { Name = "B-26-01", Category = cats[1], StartDate = today.AddDays(-80) },
             new StudyGroup { Name = "B-26-02", Category = cats[1], StartDate = today.AddDays(-60) },
             new StudyGroup { Name = "B-26-03", Category = cats[1], StartDate = today.AddDays(-40) },
-            new StudyGroup { Name = "A-26-01", Category = cats[0], StartDate = today.AddDays(-30) },
+            new StudyGroup { Name = "C-26-01", Category = cats[2], StartDate = today.AddDays(-50) },
+            new StudyGroup { Name = "D-26-01", Category = cats[3], StartDate = today.AddDays(-45) },
+        };
+        // какой группе принадлежит курсант (4 + 5 + 5 + 6 + 5 + 5 = 30)
+        int[] groupOf = { 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5 };
+
+        // инструктор подбирается по категории группы
+        Instructor InstructorFor(int i, int group) => group switch
+        {
+            0 => staff[i % 2],
+            1 or 2 or 3 => staff[2 + i % 4],
+            4 => staff[6],
+            _ => staff[7]
         };
 
-        var students = Enumerable.Range(0, 30).Select(i => new Student
+        var students = Enumerable.Range(0, 30).Select(i =>
         {
-            FullName = studentNames[i],
-            Phone = Phone(3000000, i),
-            BirthDate = today.AddYears(-(18 + rng.Next(0, 15))).AddDays(-rng.Next(365)),
-            Group = groups[i % 4],
-            Instructor = instructors[i % 6],
-            EnrollDate = groups[i % 4].StartDate,
-            MedicalValidUntil = today.AddMonths(rng.Next(-1, 13))
+            var g = groups[groupOf[i]];
+            return new Student
+            {
+                FullName = studentNames[i],
+                Phone = Phone(3000000, i),
+                BirthDate = today.AddYears(-(18 + rng.Next(0, 15))).AddDays(-rng.Next(365)),
+                Group = g,
+                Instructor = InstructorFor(i, groupOf[i]),
+                EnrollDate = g.StartDate,
+                MedicalValidUntil = today.AddMonths(rng.Next(-1, 13))
+            };
         }).ToList();
 
         var users = new List<User> { MakeUser("admin", "Admin123", Role.Admin, false) };
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 8; i++)
         {
             var u = MakeUser($"instr{i + 1:00}", "Instr1234", Role.Instructor, true);
-            u.Instructor = instructors[i];
+            u.Instructor = staff[i];
+            users.Add(u);
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            var u = MakeUser($"teach{i + 1:00}", "Teach1234", Role.Instructor, true);
+            u.Instructor = staff[8 + i];
             users.Add(u);
         }
         for (int i = 0; i < 10; i++)
@@ -91,21 +121,34 @@ public static class Seeder
             users.Add(u);
         }
 
+        // Занятия по вождению: по три в день (9:00, 12:00, 15:00), поэтому пересечений нет.
+        // Теорию добавит администратор (занятия теории проводятся для групп).
+        string[] comments =
+        {
+            "Хорошо справился с парковкой, следить за зеркалами.",
+            "Уверенное движение в городе, поработать над перестроением.",
+            "Нужно больше практики на подъёмах."
+        };
         var lessons = new List<Lesson>();
         for (int k = 0; k < 40; k++)
         {
             var s = students[k % 30];
-            bool theory = k % 4 == 0;
-            var start = today.AddDays(-10 + k / 2).AddHours(9 + k % 9);
+            var start = today.AddDays(-10 + k / 3).AddHours(9 + (k % 3) * 3);
+            bool past = start < DateTime.Now;
+            var status = !past ? LessonStatus.Planned
+                       : k % 11 == 0 ? LessonStatus.Cancelled
+                       : k % 13 == 5 ? LessonStatus.Missed
+                       : LessonStatus.Done;
             lessons.Add(new Lesson
             {
                 Student = s,
                 Instructor = s.Instructor,
-                Vehicle = theory ? null : s.Instructor!.Vehicle,
-                Type = theory ? LessonType.Theory : LessonType.Driving,
+                Vehicle = s.Instructor!.Vehicle,
+                Type = LessonType.Driving,
                 StartTime = start,
-                DurationMin = theory ? 90 : (k % 3 == 0 ? 90 : 60),
-                Status = start < DateTime.Now ? (k % 11 == 0 ? LessonStatus.Cancelled : LessonStatus.Done) : LessonStatus.Planned
+                DurationMin = k % 3 == 0 ? 90 : 60,
+                Status = status,
+                Comment = status == LessonStatus.Done && k % 3 == 1 ? comments[k % comments.Length] : null
             });
         }
 
@@ -124,7 +167,7 @@ public static class Seeder
         db.Categories.AddRange(cats);
         db.Groups.AddRange(groups);
         db.Vehicles.AddRange(vehicles);
-        db.Instructors.AddRange(instructors);
+        db.Instructors.AddRange(staff);
         db.Students.AddRange(students);
         db.Users.AddRange(users);
         db.Lessons.AddRange(lessons);

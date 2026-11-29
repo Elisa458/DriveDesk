@@ -72,14 +72,14 @@ public static class SearchService
         {
             var instructors = db.Instructors.Select(i => new
             {
-                i.Id, i.FullName, i.Phone,
+                i.Id, i.FullName, i.Phone, i.Kind,
                 Car = i.Vehicle != null ? i.Vehicle.Model + " · " + i.Vehicle.PlateNumber : ""
             }).ToList();
-            Add(result, "Инструкторы", instructors
+            Add(result, "Сотрудники", instructors
                 .Where(i => Has(i.FullName, i.Phone, i.Car) || PhoneMatch(i.Phone))
                 .OrderBy(i => i.FullName).Take(PerGroup)
                 .Select(i => new SearchHit(HitKind.Instructor, i.Id, i.FullName,
-                    i.Car.Length > 0 ? $"{i.Car} · {i.Phone}" : i.Phone)));
+                    $"{(i.Kind == StaffKind.Teacher ? "Преподаватель" : "Инструктор")} · {(i.Car.Length > 0 ? i.Car + " · " : "")}{i.Phone}")));
 
             var vehicles = db.Vehicles.Select(v => new
             {

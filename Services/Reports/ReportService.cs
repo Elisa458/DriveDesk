@@ -174,12 +174,12 @@ public static class ReportService
         using var db = new AppDbContext();
         IQueryable<Instructor> iq = db.Instructors;
         if (u.Role == Role.Instructor) { var iid = u.InstructorId; iq = iq.Where(i => i.Id == iid); }
-        var instructors = iq.OrderBy(i => i.FullName).Select(i => new { i.Id, i.FullName }).ToList();
+        var instructors = iq.OrderBy(i => i.FullName).Select(i => new { i.Id, i.FullName, i.Kind }).ToList();
         var lessons = db.Lessons.Where(l => l.StartTime >= from && l.StartTime < to && l.InstructorId != null).ToList();
 
         var d = new ReportData
         {
-            Title = "Загрузка инструкторов",
+            Title = "Загрузка сотрудников",
             Subtitle = $"{MonthTitle(from)} · сформировано {DateTime.Now:dd.MM.yyyy HH:mm}",
             FileBaseName = ReportFormat.SafeFileName($"Загрузка_инструкторов_{from:yyyy-MM}")
         };
@@ -187,8 +187,8 @@ public static class ReportService
         {
             Title = "Загрузка",
             EmptyText = "Нет данных за выбранный месяц.",
-            Columns = new[] { "Инструктор", "Проведено", "Запланировано", "Отменено", "Пропущено", "Вождение, ч", "Теория, ч", "Курсантов" },
-            Widths = new float[] { 4, 1.4f, 1.8f, 1.4f, 1.4f, 1.6f, 1.4f, 1.4f }
+            Columns = new[] { "Сотрудник", "Должность", "Проведено", "Запланировано", "Отменено", "Пропущено", "Вождение, ч", "Теория, ч", "Курсантов" },
+            Widths = new float[] { 4, 2.2f, 1.4f, 1.8f, 1.4f, 1.4f, 1.6f, 1.4f, 1.4f }
         };
         int totDone = 0, totPlanned = 0, totCancelled = 0, totMissed = 0;
         double totDriving = 0, totTheory = 0;
@@ -203,7 +203,7 @@ public static class ReportService
             int missed = own.Count(l => l.Status == LessonStatus.Missed);
             table.Rows.Add(new object?[]
             {
-                i.FullName, done.Count, planned, cancelled, missed, Math.Round(driving, 1), Math.Round(theory, 1),
+                i.FullName, i.Kind == StaffKind.Teacher ? "Преподаватель" : "Инструктор", done.Count, planned, cancelled, missed, Math.Round(driving, 1), Math.Round(theory, 1),
                 done.Select(l => l.StudentId).Distinct().Count()
             });
             totDone += done.Count; totPlanned += planned; totCancelled += cancelled; totMissed += missed;

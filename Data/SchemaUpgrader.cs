@@ -35,7 +35,11 @@ public static class SchemaUpgrader
         }
     }
 
-    private static bool HasColumn(AppDbContext db, string table, string column)
+    /// <summary>Устарела ли структура базы (создана старой версией программы): нужны категории у автомобилей и должность сотрудника.</summary>
+    public static bool IsOutdated(AppDbContext db)
+        => !HasColumn(db, "Vehicles", "CategoryId") || !HasColumn(db, "Instructors", "Kind");
+
+    public static bool HasColumn(AppDbContext db, string table, string column)
     {
         var conn = db.Database.GetDbConnection();
         bool wasClosed = conn.State != ConnectionState.Open;

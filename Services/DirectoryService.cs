@@ -39,6 +39,20 @@ public static class DirectoryService
     }
 
     private static int? OptInt(string s) => int.TryParse(s, out var n) ? n : null;
+
+    /// <summary>Инструктор по вождению должен вести категорию группы курсанта (категория берётся из его автомобиля).</summary>
+    private static string? InstructorFits(AppDbContext db, int instructorId, int groupId)
+    {
+        var ins = db.Instructors.Include(i => i.Vehicle).ThenInclude(v => v!.Category)
+                    .FirstOrDefault(i => i.Id == instructorId);
+        var grp = db.Groups.Include(g => g.Category).FirstOrDefault(g => g.Id == groupId);
+        if (ins == null || grp == null) return null;
+        if (ins.Kind != StaffKind.Instructor) return "Преподаватель теории не может быть инструктором по вождению";
+        if (ins.Vehicle == null) return $"У инструктора {ins.FullName} не закреплён автомобиль: категория неизвестна";
+        if (ins.Vehicle.CategoryId != grp.CategoryId)
+            return $"Инструктор {ins.FullName} ведёт категорию {ins.Vehicle.Category.Code}, а группа {grp.Name} учится на категорию {grp.Category.Code}";
+        return null;
+    }
     private static string Clean(string s) => string.Join(' ', s.Split(' ', StringSplitOptions.RemoveEmptyEntries));
     private static void Log(string action, string entity, string details)
         => AuditService.Write(Session.User?.Id, action, entity, details);
@@ -87,6 +101,11 @@ public static class DirectoryService
         if (enroll < birth) e.Add("Дата зачисления не может быть раньше даты рождения");
         if (!db.Groups.Any(g => g.Id == groupId)) e.Add("Выбранная группа не найдена");
         if (instructorId != null && !db.Instructors.Any(i => i.Id == instructorId)) e.Add("Выбранный инструктор не найден");
+        if (instructorId != null && e.Count == 0)
+        {
+            var fit = InstructorFits(db, instructorId.Value, groupId);
+            if (fit != null) e.Add(fit);
+        }
         if (db.Students.Any(s => s.Phone == phone && s.Id != self)) e.Add("Курсант с таким телефоном уже существует");
         if (e.Count > 0) return new(e);
 
@@ -146,6 +165,7 @@ public static class DirectoryService
         var e = new List<string>();
         Check(e, "ФИО", Rules.FullName(v["FullName"]));
         Check(e, "Телефон", Rules.Phone(v["Phone"]));
+        if (!Enum.TryParse<StaffKind>(v["Kind"], out var kind)) e.Add("Должность: выберите должность");
         if (e.Count > 0) return new(e);
 
         var fullName = Clean(v["FullName"]);
@@ -162,6 +182,30 @@ public static class DirectoryService
                                       .Select(i => i.FullName).FirstOrDefault();
             if (other != null) e.Add($"Автомобиль уже закреплён за инструктором {other}");
         }
+        if (kind == StaffKind.Teacher && vehicleId != null) e.Add("Преподавателю теории автомобиль не закрепляется");
+
+        // смена должности или автомобиля не должна ломать связи с курсантами и занятиями
+        if (id != null && e.Count == 0)
+        {
+            var assigned = db.Students.Include(s => s.Group).Where(s => s.InstructorId == id).ToList();
+            var old = db.Instructors.AsNoTracking().First(i => i.Id == id);
+            if (kind == StaffKind.Teacher && assigned.Count > 0)
+                e.Add($"Нельзя сделать преподавателем: за сотрудником закреплены курсанты ({assigned.Count}). Сначала переназначьте их.");
+            else if (kind == StaffKind.Instructor)
+            {
+                if (vehicleId == null && assigned.Count > 0)
+                    e.Add("Нельзя снять автомобиль: за инструктором закреплены курсанты");
+                if (vehicleId != null)
+                {
+                    int newCategory = db.Vehicles.Find(vehicleId.Value)!.CategoryId;
+                    int bad = assigned.Count(s => s.Group.CategoryId != newCategory);
+                    if (bad > 0) e.Add($"Категория этого автомобиля не совпадает с категорией у {bad} курсантов инструктора. Сначала переназначьте их.");
+                }
+                if (old.VehicleId != vehicleId && db.Lessons.Any(l => l.InstructorId == id && l.Type == LessonType.Driving
+                        && l.Status == LessonStatus.Planned && l.StartTime >= DateTime.Now))
+                    e.Add("Есть запланированные занятия по вождению: сначала перенесите или отмените их, потом меняйте автомобиль");
+            }
+        }
         if (e.Count > 0) return new(e);
 
         Instructor? ins;
@@ -174,12 +218,13 @@ public static class DirectoryService
         ins.FullName = fullName;
         ins.Phone = phone;
         ins.VehicleId = vehicleId;
+        ins.Kind = kind;
 
         string? info = null;
         if (id == null && v.Bool("CreateAccount"))
         {
             var (login, pwd) = AccountGenerator.AddAccount(db, fullName, Role.Instructor, null, ins);
-            info = Credentials("Инструктор", login, pwd);
+            info = Credentials(kind == StaffKind.Teacher ? "Преподаватель" : "Инструктор", login, pwd);
         }
 
         var r = Commit(db);
@@ -217,6 +262,7 @@ public static class DirectoryService
         Check(e, "Модель", Rules.Model(v["Model"]));
         Check(e, "Госномер", Rules.Plate(v["Plate"]));
         if (v["Transmission"] is not ("МКПП" or "АКПП")) e.Add("КПП: выберите МКПП или АКПП");
+        if (!int.TryParse(v["CategoryId"], out var categoryId)) e.Add("Категория: выберите категорию");
         if (e.Count > 0) return new(e);
 
         var model = Clean(v["Model"]);
@@ -225,6 +271,23 @@ public static class DirectoryService
 
         using var db = new AppDbContext();
         if (db.Vehicles.Any(x => x.PlateNumber == plate && x.Id != self)) e.Add("Автомобиль с таким госномером уже есть");
+        if (!db.Categories.Any(c => c.Id == categoryId)) e.Add("Выбранная категория не найдена");
+        if (id != null && e.Count == 0)
+        {
+            var current = db.Vehicles.Find(id.Value);
+            if (current != null && current.CategoryId != categoryId)
+            {
+                var owner = db.Instructors.FirstOrDefault(i => i.VehicleId == id);
+                if (owner != null)
+                {
+                    int kids = db.Students.Count(s => s.InstructorId == owner.Id);
+                    if (kids > 0)
+                        e.Add($"Нельзя сменить категорию: автомобиль закреплён за инструктором {owner.FullName}, у которого есть курсанты ({kids}).");
+                }
+                if (db.Lessons.Any(l => l.VehicleId == id && l.Status == LessonStatus.Planned && l.StartTime >= DateTime.Now))
+                    e.Add("Нельзя сменить категорию: на этот автомобиль есть запланированные занятия.");
+            }
+        }
         if (e.Count > 0) return new(e);
 
         Vehicle? veh;
@@ -235,6 +298,7 @@ public static class DirectoryService
             if (veh == null) return Gone;
         }
         veh.Model = model;
+        veh.CategoryId = categoryId;
         veh.PlateNumber = plate;
         veh.Transmission = v["Transmission"];
 
@@ -281,6 +345,18 @@ public static class DirectoryService
         using var db = new AppDbContext();
         if (!db.Categories.Any(c => c.Id == categoryId)) e.Add("Выбранная категория не найдена");
         if (db.Groups.Any(g => g.Name.ToUpper() == upper && g.Id != self)) e.Add("Группа с таким названием уже существует");
+        if (id != null && e.Count == 0)
+        {
+            var current = db.Groups.Find(id.Value);
+            if (current != null && current.CategoryId != categoryId)
+            {
+                int bad = db.Students.Include(s => s.Instructor).ThenInclude(i => i!.Vehicle)
+                            .Where(s => s.GroupId == id.Value && s.InstructorId != null).ToList()
+                            .Count(s => s.Instructor!.Vehicle?.CategoryId != categoryId);
+                if (bad > 0)
+                    e.Add($"Нельзя сменить категорию: у {bad} курсантов группы закреплены инструкторы другой категории. Сначала переназначьте их.");
+            }
+        }
         if (e.Count > 0) return new(e);
 
         StudyGroup? grp;

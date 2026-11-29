@@ -97,7 +97,7 @@ public partial class MainWindow : Window
         _defs.Add(new("schedule", "\uE787", role == Role.Admin ? "Расписание" : "Моё расписание",
             () => new SchedulePage()));
         // у курсанта своя карточка совпадает с кабинетом, отдельный пункт не нужен
-        if (role != Role.Student)
+        if (role != Role.Student && !Session.IsTeacher)
             _defs.Add(new("students", "\uE716", students, () => new DirectoryPage(new StudentsDef())));
 
         if (role == Role.Admin)
