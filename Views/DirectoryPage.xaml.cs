@@ -48,19 +48,29 @@ public partial class DirectoryPage : UserControl
         _view.Filter = Match;
         Table.ItemsSource = _rows;
 
-        Toolbar.Visibility = def.CanEdit ? Visibility.Visible : Visibility.Collapsed;
+        bool editable = def.CanEdit;
+        Toolbar.Visibility = editable || def.DetailsButton != null ? Visibility.Visible : Visibility.Collapsed;
         FilterRow.Visibility = def.ShowFilters ? Visibility.Visible : Visibility.Collapsed;
         CountText.Visibility = def.ShowFilters ? Visibility.Visible : Visibility.Collapsed;
-        AddBtn.Visibility = def.AllowAdd ? Visibility.Visible : Visibility.Collapsed;
-        EditBtn.Visibility = def.AllowEdit ? Visibility.Visible : Visibility.Collapsed;
-        DeleteBtn.Visibility = def.AllowDelete ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var action in def.Actions)
+        AddBtn.Visibility = editable && def.AllowAdd ? Visibility.Visible : Visibility.Collapsed;
+        EditBtn.Visibility = editable && def.AllowEdit ? Visibility.Visible : Visibility.Collapsed;
+        DeleteBtn.Visibility = editable && def.AllowDelete ? Visibility.Visible : Visibility.Collapsed;
+
+        if (def.DetailsButton != null)
         {
-            var a = action;
-            var b = new Button { Content = a.Title, Margin = new Thickness(8, 0, 0, 0) };
-            b.Click += (_, _) => RunAction(a);
-            Toolbar.Children.Add(b);
+            var open = new Button { Content = def.DetailsButton, Margin = new Thickness(0, 0, 8, 0) };
+            if (!editable) open.Style = (Style)FindResource("AccentButton");   // единственная кнопка: выделяем
+            open.Click += (_, _) => OpenDetails();
+            Toolbar.Children.Insert(0, open);
         }
+        if (editable)
+            foreach (var action in def.Actions)
+            {
+                var a = action;
+                var b = new Button { Content = a.Title, Margin = new Thickness(8, 0, 0, 0) };
+                b.Click += (_, _) => RunAction(a);
+                Toolbar.Children.Add(b);
+            }
         FilterCombo.Visibility = def.FilterPath != null ? Visibility.Visible : Visibility.Collapsed;
         Reload();
 
@@ -176,8 +186,25 @@ public partial class DirectoryPage : UserControl
 
     private void Table_DoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (_def.CanEdit && _def.AllowEdit && Table.SelectedItem is IRow row && IsInRow(e.OriginalSource as DependencyObject))
-            OpenEditor(row.Id);
+        if (!IsInRow(e.OriginalSource as DependencyObject) || Table.SelectedItem is not IRow row) return;
+
+        // двойной клик: сначала подробный экран (карточка), иначе редактирование
+        if (_def.Details(row) is { } crumb)
+        {
+            NavigationHub.Push?.Invoke(crumb);
+            return;
+        }
+        if (_def.CanEdit && _def.AllowEdit) OpenEditor(row.Id);
+    }
+
+    private void OpenDetails()
+    {
+        if (Table.SelectedItem is not IRow row)
+        {
+            MessageDialog.Show(Owner, "Карточка", "Выберите запись в таблице.");
+            return;
+        }
+        if (_def.Details(row) is { } crumb) NavigationHub.Push?.Invoke(crumb);
     }
 
     private void OpenEditor(int? id)

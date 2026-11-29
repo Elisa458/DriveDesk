@@ -2,6 +2,7 @@ using DriveDesk.Data;
 using DriveDesk.Infrastructure;
 using DriveDesk.Services;
 using DriveDesk.Validation;
+using DriveDesk.Views;
 
 namespace DriveDesk.ViewModels;
 
@@ -33,6 +34,10 @@ public abstract class DirectoryDef
     public virtual bool AllowEdit => true;
     public virtual bool AllowDelete => true;
     public virtual bool ShowFilters => true;   // фильтры и счётчик (не нужны, когда в таблице одна строка)
+
+    /// <summary>Подпись кнопки «Открыть …» и экран, который она открывает (null: подробного экрана нет).</summary>
+    public virtual string? DetailsButton => null;
+    public virtual Crumb? Details(IRow row) => null;
     public virtual IReadOnlyList<RowAction> Actions => Array.Empty<RowAction>();
 
     /// <summary>Свойство строки для выпадающего фильтра (null: фильтра нет).</summary>
@@ -61,6 +66,9 @@ public class StudentItem : IRow
 public class StudentsDef : DirectoryDef
 {
     public override bool ShowFilters => Session.User?.Role != Role.Student;
+    public override string? DetailsButton => "Открыть карточку";
+    public override Crumb? Details(IRow row)
+        => new Crumb(TextHelper.ShortName(row.Title), () => new StudentCardPage(row.Id));
     public override string? FilterPath => "Group";
     public override string FilterAll => "Все группы";
     public override string ItemName => "курсанта";
