@@ -23,6 +23,7 @@ public partial class SettingsPage : UserControl
             RulesCard.Visibility = Visibility.Visible;
             MinAgeBox.Text = AppSettings.Current.MinStudentAge.ToString();
             CancelHoursBox.Text = AppSettings.Current.CancelHours.ToString();
+            RequirePaymentBox.IsChecked = AppSettings.Current.RequirePayment;
         }
         _loading = false;
     }
@@ -47,6 +48,13 @@ public partial class SettingsPage : UserControl
         var dlg = new ChangePasswordWindow(forced: false) { Owner = Window.GetWindow(this) };
         if (dlg.ShowDialog() == true)
             MessageDialog.Show(Window.GetWindow(this), "Готово", "Пароль изменён.");
+    }
+
+    private void Pay_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading || !Session.IsAdmin) return;
+        AppSettings.Current.RequirePayment = RequirePaymentBox.IsChecked == true;
+        AppSettings.Save();
     }
 
     private void Digits_Input(object sender, TextCompositionEventArgs e)

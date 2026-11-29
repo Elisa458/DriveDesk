@@ -134,6 +134,23 @@ public static class Rules
         return null;
     }
 
+    // ---------- Деньги (BYN, хранятся в копейках) ----------
+    private static readonly Regex MoneyRx = new(@"^\d{1,7}([.,]\d{1,2})?$");
+
+    public static string? Money(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return Required;
+        s = s.Trim();
+        if (!MoneyRx.IsMatch(s)) return "Сумма в BYN, например 120 или 120,50";
+        return ParseKop(s) <= 0 ? "Сумма должна быть больше нуля" : null;
+    }
+
+    public static long ParseKop(string s)
+        => (long)Math.Round(decimal.Parse(s.Trim().Replace(',', '.'), CultureInfo.InvariantCulture) * 100m);
+
+    public static string FormatBYN(long kop)
+        => (kop / 100m).ToString("N2", CultureInfo.GetCultureInfo("ru-RU"));
+
     // ---------- Логин ----------
     public static string? Login(string? s)
     {

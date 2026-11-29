@@ -7,6 +7,7 @@ public class ReportTable
 {
     public string Title { get; init; } = "";
     public string[] Columns { get; init; } = Array.Empty<string>();
+    public string EmptyText { get; init; } = "Нет данных.";
     public float[]? Widths { get; init; }                 // относительная ширина колонок в PDF
     public List<object?[]> Rows { get; } = new();
 }

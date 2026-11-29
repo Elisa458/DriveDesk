@@ -10,6 +10,7 @@ public class AppSettings
     public bool AnimationsEnabled { get; set; } = true;
     public int MinStudentAge { get; set; } = 18;
     public int CancelHours { get; set; } = 12;
+    public bool RequirePayment { get; set; } = true;          // для допуска к экзамену нужна полная оплата
     public int BackupKeep { get; set; } = 10;                 // сколько последних копий хранить
     public bool AutoBackupOnExit { get; set; } = true;        // копия базы при выходе из программы   // отмена курсантом не позднее чем за N часов
 

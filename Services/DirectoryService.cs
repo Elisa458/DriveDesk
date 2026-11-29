@@ -323,6 +323,7 @@ public static class DirectoryService
         Check(e, "Код", Rules.CategoryCode(v["Code"]));
         Check(e, "Часы теории", Rules.IntRange(v["TheoryHours"], 1, 500));
         Check(e, "Часы вождения", Rules.IntRange(v["DrivingHours"], 1, 500));
+        Check(e, "Стоимость", Rules.Money(v["Price"]));
         if (e.Count > 0) return new(e);
 
         var code = v["Code"].Trim().ToUpperInvariant();
@@ -342,6 +343,7 @@ public static class DirectoryService
         cat.Code = code;
         cat.TheoryHours = int.Parse(v["TheoryHours"]);
         cat.DrivingHours = int.Parse(v["DrivingHours"]);
+        cat.PriceKop = Rules.ParseKop(v["Price"]);
 
         var r = Commit(db);
         if (r.Ok) Log(id == null ? "Create" : "Update", "Category", $"Категория: {code}");
