@@ -134,6 +134,17 @@ public static class Rules
         return null;
     }
 
+    // ---------- Тема занятия ----------
+    public static string? Topic(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return Required;
+        var t = s.Trim();
+        if (t.Length < 3 || t.Length > 60) return "От 3 до 60 символов";
+        if (!t.Any(char.IsLetter)) return "Тема должна содержать буквы";
+        if (t.Any(char.IsControl)) return "Недопустимые символы";
+        return null;
+    }
+
     // ---------- Деньги (BYN, хранятся в копейках) ----------
     private static readonly Regex MoneyRx = new(@"^\d{1,7}([.,]\d{1,2})?$");
 

@@ -210,6 +210,51 @@ public static class Seeder
         db.SaveChanges();
     }
 
+    /// <summary>Тестовые занятия теории (один раз): ПДД для каждой группы и «Первая помощь» сразу для нескольких групп.</summary>
+    public static void SeedTheory(AppDbContext db)
+    {
+        if (db.TheorySessions.Any()) return;
+        if (db.AuditLogs.Any(a => a.Action == "SeedTheory")) return;
+
+        var teachers = db.Instructors.Where(i => i.Kind == StaffKind.Teacher).OrderBy(i => i.Id).ToList();
+        var groups = db.Groups.OrderBy(g => g.Id).ToList();
+        if (teachers.Count == 0 || groups.Count == 0) return;
+
+        var today = DateTime.Today;
+        var now = DateTime.Now;
+        var teacher = teachers[0];
+        var medic = teachers.Count > 1 ? teachers[1] : teachers[0];
+        string[] topics =
+        {
+            "ПДД: дорожные знаки", "ПДД: проезд перекрёстков", "ПДД: обгон и опережение",
+            "Основы безопасного управления", "ПДД: остановка и стоянка", "ПДД: сигналы и маневрирование"
+        };
+
+        TheorySession Make(Instructor t, string topic, DateTime start, IEnumerable<StudyGroup> gs) => new()
+        {
+            Teacher = t,
+            Topic = topic,
+            StartTime = start,
+            DurationMin = 90,
+            Status = start.AddMinutes(90) <= now ? LessonStatus.Done : LessonStatus.Planned,
+            Groups = gs.Select(g => new TheorySessionGroup { Group = g }).ToList()
+        };
+
+        // все занятия в 17:00 и в разные дни: аудитория одна, пересечений нет
+        var list = new List<TheorySession>();
+        for (int gi = 0; gi < groups.Count; gi++)
+        {
+            list.Add(Make(teacher, topics[gi % topics.Length], today.AddDays(-12 + gi * 2).AddHours(17), new[] { groups[gi] }));
+            list.Add(Make(teacher, topics[(gi + 1) % topics.Length], today.AddDays(2 + gi).AddHours(17), new[] { groups[gi] }));
+        }
+        list.Add(Make(medic, "Первая помощь", today.AddDays(-1).AddHours(17), groups.Where((g, i) => i is 1 or 2 or 3)));
+        list.Add(Make(medic, "Первая помощь", today.AddDays(9).AddHours(17), groups.Where((g, i) => i is 0 or 4 or 5)));
+
+        db.TheorySessions.AddRange(list);
+        db.AuditLogs.Add(new AuditLog { Action = "SeedTheory", Entity = "Lesson", Details = "Тестовые занятия теории", Timestamp = DateTime.Now });
+        db.SaveChanges();
+    }
+
     private static User MakeUser(string login, string password, Role role, bool mustChange)
     {
         var (hash, salt) = Services.PasswordHasher.Hash(password);

@@ -31,7 +31,8 @@ public partial class SchedulePage : UserControl
 
         var role = Session.User!.Role;
         AddBtn.Visibility = role is Role.Admin or Role.Student ? Visibility.Visible : Visibility.Collapsed;
-        AddBtn.Content = role == Role.Admin ? "+ Добавить занятие" : "+ Записаться";
+        AddBtn.Content = role == Role.Admin ? "+ Вождение" : "+ Записаться";
+        TheoryBtn.Visibility = role == Role.Admin ? Visibility.Visible : Visibility.Collapsed;
         EditBtn.Visibility = role == Role.Admin ? Visibility.Visible : Visibility.Collapsed;
         DoneBtn.Visibility = role is Role.Admin or Role.Instructor ? Visibility.Visible : Visibility.Collapsed;
         MissedBtn.Visibility = DoneBtn.Visibility;
@@ -139,7 +140,7 @@ public partial class SchedulePage : UserControl
 
         var btn = new Button
         {
-            Content = role == Role.Admin ? "+ Добавить" : "+ Записаться",
+            Content = role == Role.Admin ? "+ Вождение" : "+ Записаться",
             FontSize = 12,
             Padding = new Thickness(12, 5, 12, 5)
         };
@@ -178,12 +179,26 @@ public partial class SchedulePage : UserControl
         }
 
         header.Children.Add(btn);
+        if (role == Role.Admin)
+        {
+            var theoryBtn = new Button { Content = "+ Теория", FontSize = 12, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 0) };
+            DockPanel.SetDock(theoryBtn, Dock.Right);
+            theoryBtn.Click += (_, _) => OpenTheoryDialog(null, day);
+            header.Children.Add(theoryBtn);
+        }
         if (info != null)
         {
             DockPanel.SetDock(info, Dock.Right);
             header.Children.Add(info);
         }
     }
+
+    private static string SessionWho(LessonItem it, Role role) => role switch
+    {
+        Role.Student => TextHelper.ShortName(it.InstructorName),
+        Role.Instructor => it.GroupsText,
+        _ => $"{it.GroupsText} → {TextHelper.ShortName(it.InstructorName)}"
+    };
 
     private Border MakeCard(LessonItem it)
     {
@@ -220,7 +235,15 @@ public partial class SchedulePage : UserControl
             Margin = new Thickness(0, 3, 0, 6)
         });
 
-        var who = role switch
+        if (it.IsSession)
+            stack.Children.Add(new TextBlock
+            {
+                Text = it.Topic,
+                FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 0, 0, 3)
+            });
+        var who = it.IsSession ? SessionWho(it, role) : role switch
         {
             Role.Student => TextHelper.ShortName(it.InstructorName),
             Role.Instructor => TextHelper.ShortName(it.StudentName),
@@ -297,15 +320,24 @@ public partial class SchedulePage : UserControl
         AddRow("Дата", sel.Start.ToString("dddd, d MMMM yyyy", Ru));
         AddRow("Время", $"{sel.Start:HH:mm}–{sel.End:HH:mm} ({sel.DurationMin} мин)");
         AddRow("Тип", sel.Type == LessonType.Theory ? "Теория" : "Вождение");
+        if (sel.IsSession) AddRow("Тема", sel.Topic);
         var (stText, stBrush) = StatusInfo(sel);
         AddRow("Статус", stText, stBrush);
         if (sel.IsExtra) AddRow("Особенность", "Дополнительное занятие сверх нормы");
-        if (role != Role.Student) AddRow("Курсант", sel.StudentName);
-        if (role != Role.Instructor && sel.InstructorName.Length > 0) AddRow("Инструктор", sel.InstructorName);
+        if (sel.IsSession)
+        {
+            AddRow(sel.StudentName.Contains(',') ? "Группы" : "Группа", sel.GroupsText);
+            if (role != Role.Instructor) AddRow("Преподаватель", sel.InstructorName);
+        }
+        else
+        {
+            if (role != Role.Student) AddRow("Курсант", sel.StudentName);
+            if (role != Role.Instructor && sel.InstructorName.Length > 0) AddRow("Инструктор", sel.InstructorName);
+        }
         if (sel.Vehicle.Length > 0) AddRow("Автомобиль", sel.Vehicle);
 
         // комментарий виден курсанту как замечания инструктора
-        string title = role == Role.Student ? "Замечания инструктора" : sel.Status == LessonStatus.Missed ? "Причина" : "Комментарий";
+        string title = role == Role.Student ? (sel.IsSession ? "Комментарий преподавателя" : "Замечания инструктора") : sel.Status == LessonStatus.Missed ? "Причина" : "Комментарий";
         string text = !string.IsNullOrWhiteSpace(sel.Comment) ? sel.Comment!
                     : sel.Status == LessonStatus.Planned ? "Появится после занятия."
                     : sel.Status == LessonStatus.Cancelled ? "Занятие отменено."
@@ -324,7 +356,19 @@ public partial class SchedulePage : UserControl
 
     private void Edit_Click(object sender, RoutedEventArgs e)
     {
-        if (Selected is { } sel) OpenDialog(sel, null);
+        if (Selected is not { } sel) return;
+        if (sel.IsSession) OpenTheoryDialog(sel, null);
+        else OpenDialog(sel, null);
+    }
+
+    private void Theory_Click(object sender, RoutedEventArgs e) => OpenTheoryDialog(null, null);
+
+    private void OpenTheoryDialog(LessonItem? existing, DateTime? presetDate)
+    {
+        var dlg = new TheoryDialog(existing, presetDate) { Owner = OwnerWindow };
+        if (dlg.ShowDialog() != true) return;
+        if (dlg.ResultStart is { } start) _weekStart = Monday(start);
+        Render();
     }
 
     private void OpenDialog(LessonItem? existing, DateTime? presetDate)
@@ -342,7 +386,7 @@ public partial class SchedulePage : UserControl
         {
             new("Comment", "Комментарий для курсанта (необязательно)", FieldKind.Memo, sel.Comment ?? "")
         };
-        var dlg = new EditDialog("Занятие проведено", fields, v => LessonService.MarkDone(sel.Id, v["Comment"]))
+        var dlg = new EditDialog("Занятие проведено", fields, v => sel.IsSession ? TheoryService.MarkDone(sel.SessionId, v["Comment"]) : LessonService.MarkDone(sel.Id, v["Comment"]))
         {
             Owner = OwnerWindow
         };
@@ -372,7 +416,7 @@ public partial class SchedulePage : UserControl
 
         if (!MessageDialog.Confirm(OwnerWindow, "Отмена занятия", text, "Отменить занятие", danger: true)) return;
 
-        var result = LessonService.Cancel(sel.Id);
+        var result = sel.IsSession ? TheoryService.Cancel(sel.SessionId) : LessonService.Cancel(sel.Id);
         if (!result.Ok)
         {
             MessageDialog.Show(OwnerWindow, "Отмена невозможна", string.Join("\n", result.Errors));

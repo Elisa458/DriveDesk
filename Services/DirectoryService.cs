@@ -193,6 +193,8 @@ public static class DirectoryService
                 e.Add($"Нельзя сделать преподавателем: за сотрудником закреплены курсанты ({assigned.Count}). Сначала переназначьте их.");
             else if (kind == StaffKind.Instructor)
             {
+                if (db.TheorySessions.Any(s => s.TeacherId == id))
+                    e.Add("Нельзя сделать инструктором: у сотрудника есть занятия теории");
                 if (vehicleId == null && assigned.Count > 0)
                     e.Add("Нельзя снять автомобиль: за инструктором закреплены курсанты");
                 if (vehicleId != null)
@@ -245,6 +247,8 @@ public static class DirectoryService
         int lessons = db.Lessons.Count(l => l.InstructorId == id);
         if (students > 0) e.Add($"За инструктором закреплены курсанты ({students}). Переназначьте их.");
         if (lessons > 0) e.Add($"У инструктора есть занятия ({lessons}).");
+        int theory = db.TheorySessions.Count(s => s.TeacherId == id);
+        if (theory > 0) e.Add($"У преподавателя есть занятия теории ({theory}).");
         if (e.Count > 0) return new(e);
 
         db.Users.RemoveRange(db.Users.Where(u => u.InstructorId == id));
@@ -384,6 +388,8 @@ public static class DirectoryService
 
         int students = db.Students.Count(s => s.GroupId == id);
         if (students > 0) return SaveResult.Fail($"В группе есть курсанты ({students}). Переведите их в другую группу.");
+        int sessions = db.TheorySessionGroups.Count(x => x.GroupId == id);
+        if (sessions > 0) return SaveResult.Fail($"У группы есть занятия теории ({sessions}).");
 
         db.Groups.Remove(grp);
         var r = Commit(db);

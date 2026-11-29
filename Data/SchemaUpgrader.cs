@@ -22,6 +22,26 @@ public static class SchemaUpgrader
             "CONSTRAINT \"FK_Payments_Students_StudentId\" FOREIGN KEY (\"StudentId\") REFERENCES \"Students\" (\"Id\") ON DELETE RESTRICT)");
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_Payments_StudentId\" ON \"Payments\" (\"StudentId\")");
 
+        db.Database.ExecuteSqlRaw(
+            "CREATE TABLE IF NOT EXISTS \"TheorySessions\" (" +
+            "\"Id\" INTEGER NOT NULL CONSTRAINT \"PK_TheorySessions\" PRIMARY KEY AUTOINCREMENT, " +
+            "\"TeacherId\" INTEGER NOT NULL, " +
+            "\"Topic\" TEXT NOT NULL, " +
+            "\"StartTime\" TEXT NOT NULL, " +
+            "\"DurationMin\" INTEGER NOT NULL, " +
+            "\"Status\" TEXT NOT NULL, " +
+            "\"Comment\" TEXT NULL, " +
+            "CONSTRAINT \"CK_TheorySessions_Duration\" CHECK (DurationMin BETWEEN 45 AND 120), " +
+            "CONSTRAINT \"FK_TheorySessions_Instructors_TeacherId\" FOREIGN KEY (\"TeacherId\") REFERENCES \"Instructors\" (\"Id\") ON DELETE RESTRICT)");
+        db.Database.ExecuteSqlRaw(
+            "CREATE TABLE IF NOT EXISTS \"TheorySessionGroups\" (" +
+            "\"SessionId\" INTEGER NOT NULL, " +
+            "\"GroupId\" INTEGER NOT NULL, " +
+            "CONSTRAINT \"PK_TheorySessionGroups\" PRIMARY KEY (\"SessionId\", \"GroupId\"), " +
+            "CONSTRAINT \"FK_TheorySessionGroups_TheorySessions_SessionId\" FOREIGN KEY (\"SessionId\") REFERENCES \"TheorySessions\" (\"Id\") ON DELETE CASCADE, " +
+            "CONSTRAINT \"FK_TheorySessionGroups_Groups_GroupId\" FOREIGN KEY (\"GroupId\") REFERENCES \"Groups\" (\"Id\") ON DELETE RESTRICT)");
+        db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_TheorySessionGroups_GroupId\" ON \"TheorySessionGroups\" (\"GroupId\")");
+
         if (!HasColumn(db, "Lessons", "IsExtra"))
             db.Database.ExecuteSqlRaw("ALTER TABLE \"Lessons\" ADD COLUMN \"IsExtra\" INTEGER NOT NULL DEFAULT 0");
 

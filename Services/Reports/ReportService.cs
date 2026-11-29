@@ -176,6 +176,7 @@ public static class ReportService
         if (u.Role == Role.Instructor) { var iid = u.InstructorId; iq = iq.Where(i => i.Id == iid); }
         var instructors = iq.OrderBy(i => i.FullName).Select(i => new { i.Id, i.FullName, i.Kind }).ToList();
         var lessons = db.Lessons.Where(l => l.StartTime >= from && l.StartTime < to && l.InstructorId != null).ToList();
+        var sessions = db.TheorySessions.Where(s => s.StartTime >= from && s.StartTime < to).ToList();
 
         var d = new ReportData
         {
@@ -201,12 +202,19 @@ public static class ReportService
             int planned = own.Count(l => l.Status == LessonStatus.Planned);
             int cancelled = own.Count(l => l.Status == LessonStatus.Cancelled);
             int missed = own.Count(l => l.Status == LessonStatus.Missed);
+
+            // занятия теории преподавателя (для групп)
+            var ownS = sessions.Where(s => s.TeacherId == i.Id).ToList();
+            var doneS = ownS.Where(s => s.Status == LessonStatus.Done).ToList();
+            planned += ownS.Count(s => s.Status == LessonStatus.Planned);
+            cancelled += ownS.Count(s => s.Status == LessonStatus.Cancelled);
+            theory += doneS.Sum(s => s.DurationMin) / 60.0;
             table.Rows.Add(new object?[]
             {
-                i.FullName, i.Kind == StaffKind.Teacher ? "Преподаватель" : "Инструктор", done.Count, planned, cancelled, missed, Math.Round(driving, 1), Math.Round(theory, 1),
+                i.FullName, i.Kind == StaffKind.Teacher ? "Преподаватель" : "Инструктор", done.Count + doneS.Count, planned, cancelled, missed, Math.Round(driving, 1), Math.Round(theory, 1),
                 done.Select(l => l.StudentId).Distinct().Count()
             });
-            totDone += done.Count; totPlanned += planned; totCancelled += cancelled; totMissed += missed;
+            totDone += done.Count + doneS.Count; totPlanned += planned; totCancelled += cancelled; totMissed += missed;
             totDriving += driving; totTheory += theory;
         }
         d.Tables.Add(table);

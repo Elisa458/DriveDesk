@@ -28,6 +28,7 @@
         <!-- Действия над выбранным занятием -->
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
             <Button x:Name="AddBtn" Style="{StaticResource AccentButton}" Click="Add_Click" Margin="0,0,8,0"/>
+            <Button x:Name="TheoryBtn" Content="+ Теория" Style="{StaticResource AccentButton}" Click="Theory_Click" Margin="0,0,8,0"/>
             <Button x:Name="EditBtn" Content="Перенести" Click="Edit_Click" Margin="0,0,8,0"/>
             <Button x:Name="DoneBtn" Content="Отметить проведённым" Click="Done_Click" Margin="0,0,8,0"/>
             <Button x:Name="MissedBtn" Content="Пропущено" Click="Missed_Click" Margin="0,0,8,0"/>
