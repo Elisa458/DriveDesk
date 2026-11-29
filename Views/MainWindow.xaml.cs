@@ -39,6 +39,14 @@ public partial class MainWindow : Window
         UserLogin.Text = user.Login;
         UserRole.Text = _roleName;
 
+        // логотип ведёт на главную
+        LogoPanel.MouseLeftButtonUp += (_, _) => _nav.Reset(_home);
+        LogoPanel.MouseEnter += (_, _) => LogoPanel.Opacity = 0.85;
+        LogoPanel.MouseLeave += (_, _) => LogoPanel.Opacity = 1;
+
+        // курсанту общий поиск не нужен: у него мало данных, и все они на виду
+        if (user.Role == Role.Student) SearchHost.Visibility = Visibility.Collapsed;
+
         BuildMenu(user.Role);
         FooterLeft.Text = $"DriveDesk v{AppInfo.Version} · БД: {(CheckDb() ? "подключена" : "нет связи")}";
         UpdateClock();
@@ -92,6 +100,8 @@ public partial class MainWindow : Window
             _defs.Add(new("vehicles", "\uE804", "Машины", () => new DirectoryPage(new VehiclesDef())));
             _defs.Add(new("groups", "\uE8F1", "Группы", () => new DirectoryPage(new GroupsDef())));
             _defs.Add(new("categories", "\uE8EC", "Категории", () => new DirectoryPage(new CategoriesDef())));
+            _defs.Add(new("payments", "\uE8C7", "Оплаты", () => new DirectoryPage(new PaymentsDef())));
+            _defs.Add(new("balance", "\uE9D2", "Баланс", () => new DirectoryPage(new BalanceDef())));
         }
         if (role is Role.Admin or Role.Instructor)
         {
@@ -100,7 +110,11 @@ public partial class MainWindow : Window
         }
         _defs.Add(new("reports", "\uE896", "Отчёты", () => new ReportsPage()));
         if (role == Role.Admin)
+        {
             _defs.Add(new("backup", "\uE74E", "Резервные копии", () => new BackupPage()));
+            _defs.Add(new("users", "\uE72E", "Пользователи", () => new DirectoryPage(new UsersDef())));
+            _defs.Add(new("audit", "\uE81C", "Журнал действий", () => new AuditPage()));
+        }
         _defs.Add(new("settings", "\uE713", "Настройки", () => new SettingsPage()));
 
         _home = new Crumb(home, _defs[0].Factory);

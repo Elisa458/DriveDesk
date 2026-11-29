@@ -11,8 +11,11 @@ public interface IRow
     string Title { get; }
 }
 
+/// <summary>Дополнительная кнопка над выбранной строкой (например, «Сбросить пароль»).</summary>
+public record RowAction(string Title, Func<IRow, SaveResult> Run, Func<IRow, string>? Confirm = null, bool Danger = false);
+
 /// <summary>Колонка таблицы: заголовок, свойство строки, вес ширины, формат.</summary>
-public record Col(string Header, string Path, double Width = 1, string? Format = null);
+public record Col(string Header, string Path, double Width = 1, string? Format = null, bool Badge = false);
 
 /// <summary>Описание справочника: колонки, форма, сохранение и удаление.</summary>
 public abstract class DirectoryDef
@@ -26,6 +29,11 @@ public abstract class DirectoryDef
     public abstract SaveResult Save(int? id, FormValues v);
     public abstract SaveResult Delete(int id);
     public virtual bool CanEdit => Session.IsAdmin;
+    public virtual bool AllowAdd => true;
+    public virtual bool AllowEdit => true;
+    public virtual bool AllowDelete => true;
+    public virtual bool ShowFilters => true;   // фильтры и счётчик (не нужны, когда в таблице одна строка)
+    public virtual IReadOnlyList<RowAction> Actions => Array.Empty<RowAction>();
 
     /// <summary>Свойство строки для выпадающего фильтра (null: фильтра нет).</summary>
     public virtual string? FilterPath => null;
@@ -52,6 +60,7 @@ public class StudentItem : IRow
 
 public class StudentsDef : DirectoryDef
 {
+    public override bool ShowFilters => Session.User?.Role != Role.Student;
     public override string? FilterPath => "Group";
     public override string FilterAll => "Все группы";
     public override string ItemName => "курсанта";
@@ -316,6 +325,7 @@ public class CategoryItem : IRow
     public int TheoryHours { get; init; }
     public int DrivingHours { get; init; }
     public int GroupsCount { get; init; }
+    public decimal Price { get; init; }
 }
 
 public class CategoriesDef : DirectoryDef
@@ -329,6 +339,7 @@ public class CategoriesDef : DirectoryDef
         new("Код", "Title", 1),
         new("Часы теории", "TheoryHours", 1),
         new("Часы вождения", "DrivingHours", 1),
+        new("Стоимость, BYN", "Price", 1.2, "N2"),
         new("Групп", "GroupsCount", 1),
     };
 
@@ -338,13 +349,13 @@ public class CategoriesDef : DirectoryDef
         return db.Categories.OrderBy(c => c.Code)
             .Select(c => new
             {
-                c.Id, c.Code, c.TheoryHours, c.DrivingHours,
+                c.Id, c.Code, c.TheoryHours, c.DrivingHours, c.PriceKop,
                 Count = db.Groups.Count(g => g.CategoryId == c.Id)
             })
             .ToList()
             .Select(x => (IRow)new CategoryItem
             {
-                Id = x.Id, Title = x.Code, TheoryHours = x.TheoryHours, DrivingHours = x.DrivingHours, GroupsCount = x.Count
+                Id = x.Id, Title = x.Code, TheoryHours = x.TheoryHours, DrivingHours = x.DrivingHours, GroupsCount = x.Count, Price = x.PriceKop / 100m
             }).ToList();
     }
 
@@ -357,6 +368,7 @@ public class CategoriesDef : DirectoryDef
             new("Code", "Код категории", FieldKind.Code, c?.Code ?? "", Rules.CategoryCode, hint: "например B"),
             new("TheoryHours", "Часы теории", FieldKind.Int, c?.TheoryHours.ToString() ?? "", s => Rules.IntRange(s, 1, 500)),
             new("DrivingHours", "Часы вождения", FieldKind.Int, c?.DrivingHours.ToString() ?? "", s => Rules.IntRange(s, 1, 500)),
+            new("Price", "Стоимость обучения, BYN", FieldKind.Money, c != null ? (c.PriceKop / 100m).ToString("0.00") : "", Rules.Money),
         };
     }
 
@@ -380,7 +392,7 @@ public class ExamsDef : DirectoryDef
         new("Попытка", "Attempt", 0.8),
         new("Дата", "Date", 1, "dd.MM.yyyy"),
         new("Баллы", "Score", 0.8),
-        new("Результат", "Result", 1),
+        new("Результат", "Result", 1, null, true),
     };
 
     public override IReadOnlyList<IRow> Load() => ExamService.Load();
@@ -445,7 +457,7 @@ public class AdmissionDef : DirectoryDef
         new("Вождение, ч", "Driving", 1),
         new("Медсправка до", "MedicalUntil", 1.1, "dd.MM.yyyy"),
         new("Следующий этап", "NextStage", 1.6),
-        new("Допуск", "Status", 3.2),
+        new("Допуск", "Status", 3.2, null, true),
     };
 
     public override IReadOnlyList<IRow> Load()

@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace DriveDesk.ViewModels;
 
-public enum FieldKind { Text, Name, Phone, Date, Plate, Code, Int, Memo, Combo, Check }
+public enum FieldKind { Text, Name, Phone, Date, Plate, Code, Int, Money, Memo, Combo, Check }
 
 public record Option(string Key, string Title);
 
@@ -71,5 +71,7 @@ public class FormField : ObservableObject, INotifyDataErrorInfo
     public bool HasErrors => _error != null;
     public event EventHandler<DataErrorsChangedEventArgs>? ErrorsChanged;
     public IEnumerable GetErrors(string? propertyName)
-        => _error == null ? Array.Empty<string>() : new[] { _error };
+        => _error != null && (string.IsNullOrEmpty(propertyName) || propertyName == nameof(Value))
+            ? new[] { _error }
+            : Array.Empty<string>();
 }

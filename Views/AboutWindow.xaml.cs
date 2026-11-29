@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using DriveDesk.Infrastructure;
 
@@ -10,19 +9,13 @@ public partial class AboutWindow : Window
     {
         InitializeComponent();
         Subtitle.Text = $"Учёт курсантов, занятий и экзаменов · версия {AppInfo.Version}";
-        DbPath.Text = AppPaths.DbPath;
-    }
 
-    private void OpenFolder_Click(object sender, RoutedEventArgs e)
-    {
-        try
+        // служебные сведения о базе нужны только администратору
+        if (Session.IsAdmin) DbPath.Text = AppPaths.DbPath;
+        else
         {
-            Process.Start(new ProcessStartInfo { FileName = AppPaths.DataDir, UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            AppPaths.Log(ex);
-            MessageBox.Show("Не удалось открыть папку.", "DriveDesk", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DbLabel.Visibility = Visibility.Collapsed;
+            DbPath.Visibility = Visibility.Collapsed;
         }
     }
 

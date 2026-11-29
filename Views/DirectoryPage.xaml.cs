@@ -6,6 +6,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using DriveDesk.Infrastructure;
 using DriveDesk.ViewModels;
 
 namespace DriveDesk.Views;
@@ -29,6 +30,11 @@ public partial class DirectoryPage : UserControl
 
         foreach (var c in def.Columns)
         {
+            if (c.Badge)
+            {
+                Table.Columns.Add(Badges.Column(c.Header, c.Path, c.Width));
+                continue;
+            }
             Table.Columns.Add(new DataGridTextColumn
             {
                 Header = c.Header,
@@ -43,6 +49,18 @@ public partial class DirectoryPage : UserControl
         Table.ItemsSource = _rows;
 
         Toolbar.Visibility = def.CanEdit ? Visibility.Visible : Visibility.Collapsed;
+        FilterRow.Visibility = def.ShowFilters ? Visibility.Visible : Visibility.Collapsed;
+        CountText.Visibility = def.ShowFilters ? Visibility.Visible : Visibility.Collapsed;
+        AddBtn.Visibility = def.AllowAdd ? Visibility.Visible : Visibility.Collapsed;
+        EditBtn.Visibility = def.AllowEdit ? Visibility.Visible : Visibility.Collapsed;
+        DeleteBtn.Visibility = def.AllowDelete ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var action in def.Actions)
+        {
+            var a = action;
+            var b = new Button { Content = a.Title, Margin = new Thickness(8, 0, 0, 0) };
+            b.Click += (_, _) => RunAction(a);
+            Toolbar.Children.Add(b);
+        }
         FilterCombo.Visibility = def.FilterPath != null ? Visibility.Visible : Visibility.Collapsed;
         Reload();
 
@@ -158,7 +176,7 @@ public partial class DirectoryPage : UserControl
 
     private void Table_DoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (_def.CanEdit && Table.SelectedItem is IRow row && IsInRow(e.OriginalSource as DependencyObject))
+        if (_def.CanEdit && _def.AllowEdit && Table.SelectedItem is IRow row && IsInRow(e.OriginalSource as DependencyObject))
             OpenEditor(row.Id);
     }
 
@@ -195,6 +213,27 @@ public partial class DirectoryPage : UserControl
             return;
         }
         Reload();
+    }
+
+    private void RunAction(RowAction a)
+    {
+        if (Table.SelectedItem is not IRow row)
+        {
+            MessageDialog.Show(Owner, a.Title, "Выберите запись в таблице.");
+            return;
+        }
+        if (a.Confirm != null && !MessageDialog.Confirm(Owner, a.Title, a.Confirm(row), a.Title, a.Danger))
+            return;
+
+        var result = a.Run(row);
+        if (!result.Ok)
+        {
+            MessageDialog.Show(Owner, "Действие невозможно", string.Join("\n", result.Errors));
+            return;
+        }
+        Reload();
+        if (!string.IsNullOrEmpty(result.Info))
+            MessageDialog.Show(Owner, "Готово", result.Info);
     }
 
     private static bool IsInRow(DependencyObject? d)

@@ -9,7 +9,7 @@ using DriveDesk.ViewModels;
 
 namespace DriveDesk.Views;
 
-/// <summary>Расписание на неделю: занятия сгруппированы по дням, карточку можно выбрать и действовать над ней.</summary>
+/// <summary>Расписание на неделю: занятия по дням, запись прямо из заголовка дня, детали выбранного занятия.</summary>
 public partial class SchedulePage : UserControl
 {
     private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
@@ -18,18 +18,33 @@ public partial class SchedulePage : UserControl
     private readonly Dictionary<int, LessonItem> _items = new();
     private readonly Dictionary<int, Border> _cards = new();
     private int? _selectedId;
+    private int? _myStudentId;
+    private int? _myInstructorId;
+    private DrivingQuota? _quota;
     private readonly bool _ready;
 
     public SchedulePage(DateTime? focusDate = null, int? selectId = null)
     {
         InitializeComponent();
-        _weekStart = Monday(focusDate ?? DateTime.Today);   // переход из сквозного поиска: неделя найденного занятия
+        _weekStart = Monday(focusDate ?? DateTime.Today);   // переход из поиска: неделя найденного занятия
         _selectedId = selectId;
+
         var role = Session.User!.Role;
         AddBtn.Visibility = role is Role.Admin or Role.Student ? Visibility.Visible : Visibility.Collapsed;
         AddBtn.Content = role == Role.Admin ? "+ Добавить занятие" : "+ Записаться";
         EditBtn.Visibility = role == Role.Admin ? Visibility.Visible : Visibility.Collapsed;
         DoneBtn.Visibility = role is Role.Admin or Role.Instructor ? Visibility.Visible : Visibility.Collapsed;
+        MissedBtn.Visibility = DoneBtn.Visibility;
+
+        if (role == Role.Student)
+        {
+            using var db = new AppDbContext();
+            var st = db.Students.Find(Session.User.StudentId ?? 0);
+            _myStudentId = st?.Id;
+            _myInstructorId = st?.InstructorId;
+            if (st != null) _quota = LessonService.GetQuota(db, st.Id);
+        }
+
         _ready = true;
         Render();
     }
@@ -38,12 +53,24 @@ public partial class SchedulePage : UserControl
 
     private static DateTime Monday(DateTime d) => d.Date.AddDays(-(((int)d.DayOfWeek + 6) % 7));
 
-    // ---------- отрисовка ----------
+    /// <summary>Статус для показа: запланированное занятие, время которого уже наступило, ожидает отметки.</summary>
+    private static (string Text, string Brush) StatusInfo(LessonItem it) => it.Status switch
+    {
+        LessonStatus.Done => ("Проведено", "SuccessBrush"),
+        LessonStatus.Cancelled => ("Отменено", "MutedBrush"),
+        LessonStatus.Missed => ("Пропущено", "DangerBrush"),
+        _ => it.Start <= DateTime.Now ? ("Ожидает отметки", "AccentTextBrush") : ("Запланировано", "InfoBrush")
+    };
+
+    // ---------- отрисовка недели ----------
     private void Render()
     {
         var from = _weekStart;
         var to = from.AddDays(7);
         RangeText.Text = $"{from:dd.MM} – {to.AddDays(-1):dd.MM.yyyy}";
+        ThisWeekBtn.IsEnabled = from != Monday(DateTime.Today);   // уже на текущей неделе: кнопка не нужна
+
+        if (_myStudentId != null) _quota = LessonService.GetQuota(_myStudentId.Value);
 
         var all = LessonService.LoadRange(from, to);
         IEnumerable<LessonItem> shown = TypeFilter.SelectedIndex switch
@@ -65,17 +92,20 @@ public partial class SchedulePage : UserControl
             var day = from.AddDays(d);
             bool isToday = day == DateTime.Today;
 
+            var header = new DockPanel { Margin = new Thickness(0, d == 0 ? 0 : 6, 0, 8), LastChildFill = true };
+            AddBookingControls(header, day);
+
             var title = day.ToString("dddd, d MMMM", Ru);
             title = char.ToUpper(title[0]) + title[1..];
-            var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, d == 0 ? 0 : 6, 0, 8) };
-            var head = new TextBlock { Text = title, Style = (Style)FindResource("H2"), FontSize = 15 };
-            header.Children.Add(head);
+            var titlePanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            titlePanel.Children.Add(new TextBlock { Text = title, Style = (Style)FindResource("H2"), FontSize = 15 });
             if (isToday)
             {
                 var badge = new TextBlock { Text = "  сегодня", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
                 badge.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
-                header.Children.Add(badge);
+                titlePanel.Children.Add(badge);
             }
+            header.Children.Add(titlePanel);
             Week.Children.Add(header);
 
             var items = list.Where(l => l.Start.Date == day).ToList();
@@ -101,6 +131,60 @@ public partial class SchedulePage : UserControl
         Anim.Cascade(_cards.Values, 25);
     }
 
+    /// <summary>Кнопка записи в заголовке дня: открывает окно записи сразу на эту дату.</summary>
+    private void AddBookingControls(DockPanel header, DateTime day)
+    {
+        var role = Session.User!.Role;
+        if (role == Role.Instructor || day.Date < DateTime.Today) return;
+
+        var btn = new Button
+        {
+            Content = role == Role.Admin ? "+ Добавить" : "+ Записаться",
+            FontSize = 12,
+            Padding = new Thickness(12, 5, 12, 5)
+        };
+        DockPanel.SetDock(btn, Dock.Right);
+        btn.Click += (_, _) => OpenDialog(null, day);
+
+        TextBlock? info = null;
+        if (role == Role.Student)
+        {
+            if (_myStudentId == null || _myInstructorId == null)
+            {
+                btn.IsEnabled = false;
+                btn.ToolTip = "За вами не закреплён инструктор";
+            }
+            else
+            {
+                // сколько свободных окон по часу у инструктора в этот день
+                bool quotaDone = _quota != null && _quota.RemainingMin < LessonService.MinDuration;
+                int free = quotaDone ? 0 : LessonService.FreeSlots(_myStudentId.Value, _myInstructorId.Value,
+                                                   LessonType.Driving, day, Math.Min(60, _quota?.RemainingMin ?? 60), null).Slots.Count;
+                info = new TextBlock
+                {
+                    Text = quotaDone ? "Норма вождения набрана" : free > 0 ? $"Свободно: {free}" : "Свободного времени нет",
+                    Style = (Style)FindResource("Caption"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 12, 0)
+                };
+                if (free == 0)
+                {
+                    btn.IsEnabled = false;
+                    btn.ToolTip = quotaDone
+                        ? "Все часы вождения по программе проведены или запланированы. Дополнительные занятия оформляет администратор."
+                        : "На этот день свободного времени нет";
+                }
+            }
+        }
+
+        header.Children.Add(btn);
+        if (info != null)
+        {
+            DockPanel.SetDock(info, Dock.Right);
+            header.Children.Add(info);
+        }
+    }
+
     private Border MakeCard(LessonItem it)
     {
         var role = Session.User!.Role;
@@ -115,24 +199,13 @@ public partial class SchedulePage : UserControl
         };
         card.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
         card.SetResourceReference(Border.BorderBrushProperty, it.Id == _selectedId ? "AccentBrush" : "LineBrush");
-        if (it.Status == LessonStatus.Cancelled) card.Opacity = 0.6;
+        if (it.Status is LessonStatus.Cancelled or LessonStatus.Missed) card.Opacity = 0.65;
 
-        var statusText = it.Status switch
-        {
-            LessonStatus.Done => "Проведено",
-            LessonStatus.Cancelled => "Отменено",
-            _ => "Запланировано"
-        };
-        var statusBrush = it.Status switch
-        {
-            LessonStatus.Done => "SuccessBrush",
-            LessonStatus.Cancelled => "MutedBrush",
-            _ => "InfoBrush"
-        };
         var typeName = it.Type == LessonType.Theory ? "Теория" : "Вождение";
 
         var stack = new StackPanel();
         var head = new DockPanel();
+        var (statusText, statusBrush) = StatusInfo(it);
         var status = new TextBlock { Text = statusText, FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         status.SetResourceReference(TextBlock.ForegroundProperty, statusBrush);
         DockPanel.SetDock(status, Dock.Right);
@@ -142,7 +215,7 @@ public partial class SchedulePage : UserControl
 
         stack.Children.Add(new TextBlock
         {
-            Text = $"{typeName} · {it.DurationMin} мин",
+            Text = $"{typeName} · {it.DurationMin} мин" + (it.IsExtra ? " · доп." : ""),
             Style = (Style)FindResource("Caption"),
             Margin = new Thickness(0, 3, 0, 6)
         });
@@ -154,12 +227,14 @@ public partial class SchedulePage : UserControl
             _ => $"{TextHelper.ShortName(it.StudentName)} → {TextHelper.ShortName(it.InstructorName)}"
         };
         stack.Children.Add(new TextBlock { Text = who, TextTrimming = TextTrimming.CharacterEllipsis });
-        card.Child = stack;
 
-        var tip = $"{it.Start:dd.MM.yyyy HH:mm}, {typeName.ToLower()}\nКурсант: {it.StudentName}\nИнструктор: {it.InstructorName}";
-        if (it.Vehicle.Length > 0) tip += $"\nАвтомобиль: {it.Vehicle}";
-        if (!string.IsNullOrEmpty(it.Comment)) tip += $"\nКомментарий: {it.Comment}";
-        card.ToolTip = tip;
+        if (!string.IsNullOrWhiteSpace(it.Comment))
+        {
+            var note = new TextBlock { Text = "Есть комментарий", FontSize = 11, Margin = new Thickness(0, 6, 0, 0) };
+            note.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
+            stack.Children.Add(note);
+        }
+        card.Child = stack;
 
         card.MouseLeftButtonDown += (_, _) => Select(it.Id);
         _cards[it.Id] = card;
@@ -182,7 +257,60 @@ public partial class SchedulePage : UserControl
         var sel = Selected;
         EditBtn.IsEnabled = sel != null && LessonService.CanEdit(sel);
         DoneBtn.IsEnabled = sel != null && LessonService.CanMarkDone(sel);
+        MissedBtn.IsEnabled = sel != null && LessonService.CanMarkMissed(sel);
         CancelBtn.IsEnabled = sel != null && LessonService.CanCancel(sel);
+        // подсказка, почему отмена недоступна (например, до занятия меньше 12 часов)
+        CancelBtn.ToolTip = sel != null && !CancelBtn.IsEnabled ? LessonService.WhyCannotCancel(sel) : null;
+        UpdateDetails();
+    }
+
+    // ---------- детали занятия ----------
+    private void AddRow(string label, string value, string? brush = null)
+    {
+        var row = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        row.Children.Add(new TextBlock { Text = label, Style = (Style)FindResource("Caption") });
+        var text = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        if (brush != null)
+        {
+            text.FontWeight = FontWeights.SemiBold;
+            text.SetResourceReference(TextBlock.ForegroundProperty, brush);
+        }
+        row.Children.Add(text);
+        DetailsPanel.Children.Add(row);
+    }
+
+    private void UpdateDetails()
+    {
+        var sel = Selected;
+        if (sel == null)
+        {
+            DetailsCard.Visibility = Visibility.Collapsed;
+            Week.Margin = new Thickness(0, 0, 12, 0);
+            return;
+        }
+        DetailsCard.Visibility = Visibility.Visible;
+        Week.Margin = new Thickness(0, 0, 326, 0);   // освобождаем место справа под панель деталей
+        DetailsPanel.Children.Clear();
+        var role = Session.User!.Role;
+
+        DetailsPanel.Children.Add(new TextBlock { Text = "Детали занятия", Style = (Style)FindResource("H2") });
+        AddRow("Дата", sel.Start.ToString("dddd, d MMMM yyyy", Ru));
+        AddRow("Время", $"{sel.Start:HH:mm}–{sel.End:HH:mm} ({sel.DurationMin} мин)");
+        AddRow("Тип", sel.Type == LessonType.Theory ? "Теория" : "Вождение");
+        var (stText, stBrush) = StatusInfo(sel);
+        AddRow("Статус", stText, stBrush);
+        if (sel.IsExtra) AddRow("Особенность", "Дополнительное занятие сверх нормы");
+        if (role != Role.Student) AddRow("Курсант", sel.StudentName);
+        if (role != Role.Instructor && sel.InstructorName.Length > 0) AddRow("Инструктор", sel.InstructorName);
+        if (sel.Vehicle.Length > 0) AddRow("Автомобиль", sel.Vehicle);
+
+        // комментарий виден курсанту как замечания инструктора
+        string title = role == Role.Student ? "Замечания инструктора" : sel.Status == LessonStatus.Missed ? "Причина" : "Комментарий";
+        string text = !string.IsNullOrWhiteSpace(sel.Comment) ? sel.Comment!
+                    : sel.Status == LessonStatus.Planned ? "Появится после занятия."
+                    : sel.Status == LessonStatus.Cancelled ? "Занятие отменено."
+                    : "Комментария нет.";
+        AddRow(title, text);
     }
 
     // ---------- навигация ----------
@@ -192,16 +320,16 @@ public partial class SchedulePage : UserControl
     private void Filter_Changed(object sender, SelectionChangedEventArgs e) { if (_ready) Render(); }
 
     // ---------- действия ----------
-    private void Add_Click(object sender, RoutedEventArgs e) => OpenDialog(null);
+    private void Add_Click(object sender, RoutedEventArgs e) => OpenDialog(null, null);
 
     private void Edit_Click(object sender, RoutedEventArgs e)
     {
-        if (Selected is { } sel) OpenDialog(sel);
+        if (Selected is { } sel) OpenDialog(sel, null);
     }
 
-    private void OpenDialog(LessonItem? existing)
+    private void OpenDialog(LessonItem? existing, DateTime? presetDate)
     {
-        var dlg = new LessonDialog(existing) { Owner = OwnerWindow };
+        var dlg = new LessonDialog(existing, presetDate) { Owner = OwnerWindow };
         if (dlg.ShowDialog() != true) return;
         if (dlg.ResultStart is { } start) _weekStart = Monday(start);   // показываем неделю нового занятия
         Render();
@@ -212,9 +340,23 @@ public partial class SchedulePage : UserControl
         if (Selected is not { } sel) return;
         var fields = new List<FormField>
         {
-            new("Comment", "Комментарий (необязательно)", FieldKind.Memo, sel.Comment ?? "")
+            new("Comment", "Комментарий для курсанта (необязательно)", FieldKind.Memo, sel.Comment ?? "")
         };
         var dlg = new EditDialog("Занятие проведено", fields, v => LessonService.MarkDone(sel.Id, v["Comment"]))
+        {
+            Owner = OwnerWindow
+        };
+        if (dlg.ShowDialog() == true) Render();
+    }
+
+    private void Missed_Click(object sender, RoutedEventArgs e)
+    {
+        if (Selected is not { } sel) return;
+        var fields = new List<FormField>
+        {
+            new("Comment", "Причина (необязательно)", FieldKind.Memo, sel.Comment ?? "")
+        };
+        var dlg = new EditDialog("Занятие пропущено", fields, v => LessonService.MarkMissed(sel.Id, v["Comment"]))
         {
             Owner = OwnerWindow
         };

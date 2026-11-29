@@ -9,6 +9,12 @@ namespace DriveDesk.Services.Reports;
 public static class ReportService
 {
     private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
+    private static string MonthTitle(DateTime d)
+    {
+        var name = Ru.DateTimeFormat.GetMonthName(d.Month);
+        return char.ToUpper(name[0]) + name[1..] + " " + d.Year;
+    }
+
     private const string NoRights = "Недостаточно прав для этого отчёта";
 
     // ============ 1. Карточка прогресса курсанта ============
@@ -46,6 +52,7 @@ public static class ReportService
         d.Summary.Add(("Дата зачисления", st.EnrollDate.ToString("dd.MM.yyyy")));
         d.Summary.Add(("Теория, часов", $"{p.TheoryDone:0.#} из {p.TheoryRequired}"));
         d.Summary.Add(("Вождение, часов", $"{p.DrivingDone:0.#} из {p.DrivingRequired}"));
+        d.Summary.Add(("Оплата обучения", $"{p.PaidKop / 100m:N2} из {p.PriceKop / 100m:N2} BYN"));
         d.Summary.Add(("Медсправка действительна до", p.MedicalUntil.ToString("dd.MM.yyyy")));
         d.Summary.Add(("Сдано этапов экзамена", $"{p.Passed.Count} из {ExamRules.AllStages.Length}"));
         d.Summary.Add(("Допуск", admission));
@@ -53,6 +60,7 @@ public static class ReportService
         var exams = new ReportTable
         {
             Title = "Экзамены",
+            EmptyText = "Результатов экзаменов пока нет.",
             Columns = new[] { "Этап", "Попытка", "Дата", "Баллы", "Результат" },
             Widths = new float[] { 3, 1, 1.4f, 1, 1.4f }
         };
@@ -64,6 +72,7 @@ public static class ReportService
         var lessons = new ReportTable
         {
             Title = "Проведённые занятия",
+            EmptyText = "Проведённых занятий пока нет.",
             Columns = new[] { "Дата и время", "Тип", "Минут", "Инструктор", "Комментарий" },
             Widths = new float[] { 2, 1.4f, 1, 3, 4 }
         };
@@ -142,6 +151,7 @@ public static class ReportService
         var details = new ReportTable
         {
             Title = "Результаты",
+            EmptyText = "За выбранный период экзаменов нет.",
             Columns = new[] { "Курсант", "Этап", "Попытка", "Дата", "Баллы", "Результат" },
             Widths = new float[] { 4, 3, 1, 1.5f, 1, 1.5f }
         };
@@ -170,16 +180,17 @@ public static class ReportService
         var d = new ReportData
         {
             Title = "Загрузка инструкторов",
-            Subtitle = $"{from.ToString("LLLL yyyy", Ru)} · сформировано {DateTime.Now:dd.MM.yyyy HH:mm}",
+            Subtitle = $"{MonthTitle(from)} · сформировано {DateTime.Now:dd.MM.yyyy HH:mm}",
             FileBaseName = ReportFormat.SafeFileName($"Загрузка_инструкторов_{from:yyyy-MM}")
         };
         var table = new ReportTable
         {
             Title = "Загрузка",
-            Columns = new[] { "Инструктор", "Проведено", "Запланировано", "Отменено", "Вождение, ч", "Теория, ч", "Курсантов" },
-            Widths = new float[] { 4, 1.4f, 1.8f, 1.4f, 1.6f, 1.4f, 1.4f }
+            EmptyText = "Нет данных за выбранный месяц.",
+            Columns = new[] { "Инструктор", "Проведено", "Запланировано", "Отменено", "Пропущено", "Вождение, ч", "Теория, ч", "Курсантов" },
+            Widths = new float[] { 4, 1.4f, 1.8f, 1.4f, 1.4f, 1.6f, 1.4f, 1.4f }
         };
-        int totDone = 0, totPlanned = 0, totCancelled = 0;
+        int totDone = 0, totPlanned = 0, totCancelled = 0, totMissed = 0;
         double totDriving = 0, totTheory = 0;
         foreach (var i in instructors)
         {
@@ -189,21 +200,23 @@ public static class ReportService
             double theory = done.Where(l => l.Type == LessonType.Theory).Sum(l => l.DurationMin) / 60.0;
             int planned = own.Count(l => l.Status == LessonStatus.Planned);
             int cancelled = own.Count(l => l.Status == LessonStatus.Cancelled);
+            int missed = own.Count(l => l.Status == LessonStatus.Missed);
             table.Rows.Add(new object?[]
             {
-                i.FullName, done.Count, planned, cancelled, Math.Round(driving, 1), Math.Round(theory, 1),
+                i.FullName, done.Count, planned, cancelled, missed, Math.Round(driving, 1), Math.Round(theory, 1),
                 done.Select(l => l.StudentId).Distinct().Count()
             });
-            totDone += done.Count; totPlanned += planned; totCancelled += cancelled;
+            totDone += done.Count; totPlanned += planned; totCancelled += cancelled; totMissed += missed;
             totDriving += driving; totTheory += theory;
         }
         d.Tables.Add(table);
 
-        d.Summary.Add(("Месяц", from.ToString("LLLL yyyy", Ru)));
+        d.Summary.Add(("Месяц", MonthTitle(from)));
         d.Summary.Add(("Инструкторов в отчёте", instructors.Count.ToString()));
         d.Summary.Add(("Проведено занятий", totDone.ToString()));
         d.Summary.Add(("Запланировано", totPlanned.ToString()));
         d.Summary.Add(("Отменено", totCancelled.ToString()));
+        d.Summary.Add(("Пропущено", totMissed.ToString()));
         d.Summary.Add(("Часов вождения", $"{totDriving:0.#}"));
         d.Summary.Add(("Часов теории", $"{totTheory:0.#}"));
         return ReportResult.Ok(d);

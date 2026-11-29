@@ -39,7 +39,6 @@
                     <DataGridTextColumn Header="Попытка" Binding="{Binding Attempt}" Width="*"/>
                     <DataGridTextColumn Header="Дата" Binding="{Binding Date, StringFormat=dd.MM.yyyy}" Width="*"/>
                     <DataGridTextColumn Header="Баллы" Binding="{Binding Score}" Width="*"/>
-                    <DataGridTextColumn Header="Результат" Binding="{Binding Result}" Width="*"/>
                 </DataGrid.Columns>
             </DataGrid>
             <TextBlock x:Name="NoExams" Text="Результатов экзаменов пока нет." Style="{StaticResource Caption}"

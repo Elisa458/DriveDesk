@@ -25,7 +25,7 @@ public partial class LessonDialog : Window
 
     public DateTime? ResultStart { get; private set; }
 
-    public LessonDialog(LessonItem? existing = null)
+    public LessonDialog(LessonItem? existing = null, DateTime? presetDate = null)
     {
         InitializeComponent();
         _existing = existing;
@@ -37,6 +37,7 @@ public partial class LessonDialog : Window
         Title = TitleText.Text;
 
         CbType.ItemsSource = new List<Option> { new("Driving", "Вождение"), new("Theory", "Теория") };
+        if (!_admin) CbType.IsEnabled = false;   // курсант записывается только на вождение
         CbDuration.ItemsSource = new[] { 45, 60, 90, 120 }.Select(m => new Option(m.ToString(), $"{m} мин")).ToList();
 
         using (var db = new AppDbContext())
@@ -80,7 +81,7 @@ public partial class LessonDialog : Window
         {
             CbType.SelectedValue = "Driving";
             CbDuration.SelectedValue = "60";
-            TbDate.Text = DateTime.Today.AddDays(1).ToString("dd.MM.yyyy");
+            TbDate.Text = (presetDate ?? DateTime.Today.AddDays(1)).ToString("dd.MM.yyyy");
             if (_admin && CbStudent.Items.Count > 0)
             {
                 CbStudent.SelectedIndex = 0;
@@ -145,6 +146,7 @@ public partial class LessonDialog : Window
         CbTime.ItemsSource = null;
         SlotsHint.Text = "";
         DateError.Text = "";
+        QuotaHint.Text = "";
         SaveBtn.IsEnabled = false;
 
         if (string.IsNullOrWhiteSpace(TbDate.Text)) return;
@@ -162,6 +164,17 @@ public partial class LessonDialog : Window
 
         var sid = StudentIdValue;
         var iid = InstructorIdValue;
+
+        // остаток часов вождения по программе
+        if (sid != null && TypeValue == LessonType.Driving)
+        {
+            var q = LessonService.GetQuota(sid.Value, _existing?.Id);
+            string rest = $"{q.RemainingMin / 60.0:0.#} из {q.RequiredMin / 60.0:0.#} ч";
+            QuotaHint.Text = DurationValue <= q.RemainingMin
+                ? $"Осталось записаться на вождение: {rest}"
+                : _admin && _existing == null ? "Норма часов исчерпана: занятие будет добавлено как дополнительное"
+                : $"Осталось записаться на вождение: {rest}";
+        }
         if (sid == null) { SlotsHint.Text = "Выберите курсанта"; return; }
         if (iid == null)
         {

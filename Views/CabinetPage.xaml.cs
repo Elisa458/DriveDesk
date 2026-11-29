@@ -16,6 +16,7 @@ public partial class CabinetPage : UserControl
     public CabinetPage()
     {
         InitializeComponent();
+        ExamsGrid.Columns.Add(Badges.Column("Результат", "Result", 1));
         var u = Session.User!;
         var now = DateTime.Now;
 
@@ -61,6 +62,19 @@ public partial class CabinetPage : UserControl
             hints.Add(($"Ближайшее занятие {day} в {next.StartTime:HH:mm} ({kind}), инструктор — {TextHelper.ShortName(next.Instructor)}", "InfoBrush"));
         }
         else hints.Add(("Запланированных занятий нет. Запишитесь в разделе «Моё расписание».", "MutedBrush"));
+
+        var remark = db.Lessons
+            .Where(l => l.StudentId == sid && l.Status == LessonStatus.Done && l.Comment != null)
+            .OrderByDescending(l => l.StartTime)
+            .Select(l => new { l.StartTime, l.Comment })
+            .FirstOrDefault();
+        if (remark != null)
+            hints.Add(($"Замечание инструктора ({remark.StartTime:dd.MM}): {remark.Comment}", "InfoBrush"));
+
+        var quota = LessonService.GetQuota(db, sid);
+        hints.Add(quota.RemainingMin >= LessonService.MinDuration
+            ? ($"Осталось записаться на вождение: {quota.RemainingMin / 60.0:0.#} из {quota.RequiredMin / 60.0:0.#} ч", "InfoBrush")
+            : ("Программа вождения полностью запланирована. Дополнительные занятия оформляет администратор.", "SuccessBrush"));
 
         if (p.NextStage == null)
         {

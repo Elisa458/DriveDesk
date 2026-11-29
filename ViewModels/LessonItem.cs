@@ -17,4 +17,5 @@ public class LessonItem
     public string InstructorName { get; init; } = "";
     public string Vehicle { get; init; } = "";
     public string? Comment { get; init; }
+    public bool IsExtra { get; init; }
 }

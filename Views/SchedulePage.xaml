@@ -17,9 +17,10 @@
                 <ComboBoxItem Content="Вождение"/>
             </ComboBox>
             <StackPanel Orientation="Horizontal">
-                <Button Content="‹" Width="40" Click="Prev_Click"/>
-                <Button Content="Сегодня" Click="Today_Click" Margin="8,0"/>
-                <Button Content="›" Width="40" Click="Next_Click"/>
+                <Button Content="‹  Назад" ToolTip="Предыдущая неделя" Click="Prev_Click"/>
+                <Button x:Name="ThisWeekBtn" Content="Эта неделя" ToolTip="Вернуться к текущей неделе"
+                        Click="Today_Click" Margin="8,0"/>
+                <Button Content="Вперёд  ›" ToolTip="Следующая неделя" Click="Next_Click"/>
                 <TextBlock x:Name="RangeText" Style="{StaticResource H2}" Margin="18,0,0,0" VerticalAlignment="Center"/>
             </StackPanel>
         </DockPanel>
@@ -29,11 +30,21 @@
             <Button x:Name="AddBtn" Style="{StaticResource AccentButton}" Click="Add_Click" Margin="0,0,8,0"/>
             <Button x:Name="EditBtn" Content="Перенести" Click="Edit_Click" Margin="0,0,8,0"/>
             <Button x:Name="DoneBtn" Content="Отметить проведённым" Click="Done_Click" Margin="0,0,8,0"/>
-            <Button x:Name="CancelBtn" Content="Отменить занятие" Click="Cancel_Click"/>
+            <Button x:Name="MissedBtn" Content="Пропущено" Click="Missed_Click" Margin="0,0,8,0"/>
+            <Button x:Name="CancelBtn" Content="Отменить занятие" Click="Cancel_Click" ToolTipService.ShowOnDisabled="True"/>
         </StackPanel>
 
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="Week" Margin="0,0,12,0"/>
-        </ScrollViewer>
+        <!-- Полоса прокрутки у правого края; панель деталей закреплена и не прокручивается -->
+        <Grid Grid.Row="2">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="Week" Margin="0,0,12,0"/>
+            </ScrollViewer>
+
+            <Border x:Name="DetailsCard" Style="{StaticResource Card}" Width="290"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,22,0"
+                    Visibility="Collapsed">
+                <StackPanel x:Name="DetailsPanel"/>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

@@ -56,6 +56,8 @@ public partial class DashboardPage : UserControl
         int done = lessons.Count(l => l.Status == LessonStatus.Done);
         int passed = exams.Count(e => e.Passed);
         int attempts = exams.Count();
+        int pending = lessons.Count(l => l.Status == LessonStatus.Planned && l.StartTime <= now);   // прошли, но не отмечены
+        int plannedToday = lessons.Count(l => l.Status == LessonStatus.Planned && l.StartTime >= now && l.StartTime < now.Date.AddDays(1));
 
         switch (u.Role)
         {
@@ -67,9 +69,10 @@ public partial class DashboardPage : UserControl
                 break;
             case Role.Instructor:
                 AddCard("Мои курсанты", students.Count().ToString(), "в работе");
+                AddCard("Занятий сегодня", plannedToday.ToString(), "ещё впереди");
+                AddCard("Ждут отметки", pending.ToString(), "прошли, не закрыты");
                 AddCard("Занятий на неделе", plannedWeek.ToString(), "запланировано");
                 AddCard("Проведено занятий", done.ToString(), "всего");
-                AddCard("Экзамены сданы", passed.ToString(), $"из {attempts} попыток");
                 break;
             default:
                 DateTime? next = lessons
@@ -105,6 +108,9 @@ public partial class DashboardPage : UserControl
             Instructor = x.Instructor,
             Duration = $"{x.DurationMin} мин"
         }).ToList();
+
+        // инструктору не нужна колонка «Инструктор»: все занятия его
+        if (u.Role == Role.Instructor) LessonsGrid.Columns[3].Visibility = Visibility.Collapsed;
 
         // Карточки появляются каскадом с шагом 50 мс
         Anim.Cascade(Cards.Children.OfType<FrameworkElement>());
