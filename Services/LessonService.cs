@@ -162,9 +162,18 @@ public static class LessonService
         using var db = new AppDbContext();
         var instr = db.Instructors.Find(instructorId);
         if (instr == null) return new(slots, "Инструктор не найден");
+        if (type == LessonType.Driving && instr.Kind != StaffKind.Instructor) return new(slots, "Вождение ведёт только инструктор");
+        if (type == LessonType.Theory && instr.Kind != StaffKind.Teacher) return new(slots, "Теорию ведёт только преподаватель");
         int? vehicleId = type == LessonType.Driving ? instr.VehicleId : null;
         if (type == LessonType.Driving && vehicleId == null)
             return new(slots, "У инструктора не закреплён автомобиль");
+        if (type == LessonType.Driving)
+        {
+            var veh = db.Vehicles.Include(v => v.Category).First(v => v.Id == vehicleId);
+            var grp = db.Students.Include(s => s.Group).ThenInclude(g => g.Category).First(s => s.Id == studentId).Group;
+            if (veh.CategoryId != grp.CategoryId)
+                return new(slots, $"Категория автомобиля ({veh.Category.Code}) не совпадает с категорией группы курсанта ({grp.Category.Code})");
+        }
 
         // курсанту: только вождение и только в пределах нормы часов
         if (Session.User?.Role == Role.Student)
@@ -208,10 +217,21 @@ public static class LessonService
         if (instr == null) e.Add("Инструктор не найден");
         if (student == null || instr == null) return e;
 
+        if (d.Type == LessonType.Driving && instr.Kind != StaffKind.Instructor) e.Add("Вождение ведёт только инструктор");
+        if (d.Type == LessonType.Theory && instr.Kind != StaffKind.Teacher) e.Add("Теорию ведёт только преподаватель");
+
         if (d.Type == LessonType.Driving)
         {
             if (instr.VehicleId == null) e.Add("У инструктора не закреплён автомобиль");
-            else vehicleId = instr.VehicleId;
+            else
+            {
+                vehicleId = instr.VehicleId;
+                // категория автомобиля должна совпадать с категорией группы курсанта
+                var veh = db.Vehicles.Include(v => v.Category).First(v => v.Id == instr.VehicleId);
+                var grp = db.Groups.Include(g => g.Category).First(g => g.Id == student.GroupId);
+                if (veh.CategoryId != grp.CategoryId)
+                    e.Add($"Категория автомобиля ({veh.Category.Code}) не совпадает с категорией группы курсанта ({grp.Category.Code})");
+            }
         }
         if (e.Count == 0)
             e.AddRange(FindConflicts(LoadDay(db, d.Start, d.StudentId, d.InstructorId, vehicleId, ignoreId),
