@@ -129,6 +129,21 @@ public partial class EditDialog : Window
                 prev = tb.Text.Length;
             };
         }
+        // маска времени: двоеточие подставляется после часов
+        if (kind == FieldKind.Time)
+        {
+            int prevT = 0;
+            tb.TextChanged += (_, _) =>
+            {
+                var t = tb.Text;
+                if (t.Length > prevT && t.Length == 2 && char.IsDigit(t[^1]))
+                {
+                    tb.Text = t + ":";
+                    tb.CaretIndex = tb.Text.Length;
+                }
+                prevT = tb.Text.Length;
+            };
+        }
         // красивый формат при уходе из поля
         if (kind == FieldKind.Phone)
             tb.LostFocus += (_, _) =>
@@ -151,6 +166,7 @@ public partial class EditDialog : Window
         FieldKind.Code => 3,
         FieldKind.Int => 4,
         FieldKind.Money => 10,
+        FieldKind.Time => 5,
         FieldKind.Memo => 200,
         _ => 50
     };
@@ -162,6 +178,7 @@ public partial class EditDialog : Window
         FieldKind.Date => text.All(c => char.IsDigit(c) || c == '.'),
         FieldKind.Int => text.All(char.IsDigit),
         FieldKind.Money => text.All(c => char.IsDigit(c) || c == ',' || c == '.'),
+        FieldKind.Time => text.All(c => char.IsDigit(c) || c == ':'),
         FieldKind.Plate => text.All(c => char.IsLetterOrDigit(c) || c == ' ' || c == '-'),
         FieldKind.Code => text.All(char.IsLetterOrDigit),
         _ => true

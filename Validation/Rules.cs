@@ -134,6 +134,18 @@ public static class Rules
         return null;
     }
 
+    // ---------- Время (чч:мм) ----------
+    public static TimeSpan? ParseTime(string? s)
+        => !string.IsNullOrWhiteSpace(s)
+           && TimeSpan.TryParseExact(s.Trim(), new[] { @"h\:mm", @"hh\:mm" }, CultureInfo.InvariantCulture, out var t)
+           && t >= TimeSpan.Zero && t < TimeSpan.FromDays(1) ? t : null;
+
+    public static string? Time(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return Required;
+        return ParseTime(s) == null ? "Формат чч:мм (например, 09:30)" : null;
+    }
+
     // ---------- Тема занятия ----------
     public static string? Topic(string? s)
     {
