@@ -121,48 +121,7 @@ public partial class ReportsPage : UserControl
 
         if (result.Data == null) { msg.Text = result.Error ?? "Не удалось сформировать отчёт"; return; }
 
-        var dlg = new SaveFileDialog
-        {
-            Title = "Сохранить отчёт",
-            FileName = result.Data.FileBaseName + ext,
-            DefaultExt = ext,
-            AddExtension = true,
-            OverwritePrompt = true,   // перезапись существующего файла только с подтверждением
-            Filter = ext switch
-            {
-                ".xlsx" => "Книга Excel (*.xlsx)|*.xlsx",
-                ".csv" => "CSV (*.csv)|*.csv",
-                _ => "PDF-документ (*.pdf)|*.pdf"
-            }
-        };
-        if (dlg.ShowDialog(OwnerWindow) != true) return;
-
-        Mouse.OverrideCursor = Cursors.Wait;
-        try
-        {
-            ReportExporter.Export(result.Data, dlg.FileName);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            AppPaths.Log(ex);
-            msg.Text = "Не удалось записать файл: он открыт в другой программе или нет доступа к папке. " +
-                       "Закройте файл или выберите другое место.";
-            return;
-        }
-        catch (Exception ex)
-        {
-            AppPaths.Log(ex);
-            msg.Text = "Не удалось сохранить отчёт. Подробности записаны в журнал.";
-            return;
-        }
-        finally { Mouse.OverrideCursor = null; }
-
-        AuditService.Write(Session.User?.Id, "Report", "Report", $"{result.Data.Title}: {Path.GetFileName(dlg.FileName)}");
-
-        if (MessageDialog.Confirm(OwnerWindow, "Отчёт сохранён", $"Файл сохранён:\n{dlg.FileName}\n\nОткрыть его сейчас?", "Открыть"))
-        {
-            try { Process.Start(new ProcessStartInfo { FileName = dlg.FileName, UseShellExecute = true }); }
-            catch (Exception ex) { AppPaths.Log(ex); msg.Text = "Файл сохранён, но открыть его не удалось."; }
-        }
+        var error = ReportSaver.Save(OwnerWindow, result, ext);
+        if (error != null) msg.Text = error;
     }
 }
