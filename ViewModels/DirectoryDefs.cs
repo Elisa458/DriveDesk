@@ -3,6 +3,7 @@ using DriveDesk.Infrastructure;
 using DriveDesk.Services;
 using DriveDesk.Validation;
 using DriveDesk.Views;
+using Microsoft.EntityFrameworkCore;
 
 namespace DriveDesk.ViewModels;
 
@@ -115,7 +116,12 @@ public class StudentsDef : DirectoryDef
         var s = id == null ? null : db.Students.Find(id.Value);
         var groups = Opts(db.Groups.OrderBy(g => g.Name).ToList(), g => g.Id, g => g.Name);
         var instr = new List<Option> { new("", "— не назначен —") };
-        instr.AddRange(Opts(db.Instructors.OrderBy(i => i.FullName).ToList(), i => i.Id, i => i.FullName));
+        // в списке только инструкторы по вождению, с категорией: сразу видно, кто подходит
+        instr.AddRange(Opts(
+            db.Instructors.Include(i => i.Vehicle).ThenInclude(v => v!.Category)
+              .Where(i => i.Kind == StaffKind.Instructor).OrderBy(i => i.FullName).ToList(),
+            i => i.Id,
+            i => i.Vehicle != null ? $"{i.FullName} · кат. {i.Vehicle.Category.Code}" : $"{i.FullName} · без автомобиля"));
         int minAge = AppSettings.Current.MinStudentAge;
 
         var fields = new List<FormField>
@@ -140,44 +146,55 @@ public class StudentsDef : DirectoryDef
     public override SaveResult Delete(int id) => DirectoryService.DeleteStudent(id);
 }
 
-// ============================ ИНСТРУКТОРЫ ============================
+// ============================ СОТРУДНИКИ (инструкторы и преподаватели) ============================
 public class InstructorItem : IRow
 {
     public int Id { get; init; }
     public string Title { get; init; } = "";
+    public string Position { get; init; } = "";
     public string Phone { get; init; } = "";
+    public string Category { get; init; } = "";
     public string Car { get; init; } = "";
     public int StudentsCount { get; init; }
 }
 
 public class InstructorsDef : DirectoryDef
 {
-    public override string ItemName => "инструктора";
-    public override string NewTitle => "Новый инструктор";
-    public override string EditTitle => "Редактирование инструктора";
+    public override string? FilterPath => "Position";
+    public override string FilterAll => "Все должности";
+    public override string ItemName => "сотрудника";
+    public override string NewTitle => "Новый сотрудник";
+    public override string EditTitle => "Редактирование сотрудника";
 
     public override IReadOnlyList<Col> Columns { get; } = new List<Col>
     {
         new("ФИО", "Title", 2.2),
+        new("Должность", "Position", 1.4),
         new("Телефон", "Phone", 1.3),
+        new("Категория", "Category", 0.9),
         new("Автомобиль", "Car", 2),
-        new("Курсантов", "StudentsCount", 0.8),
+        new("Курсантов", "StudentsCount", 0.9),
     };
 
     public override IReadOnlyList<IRow> Load()
     {
         using var db = new AppDbContext();
-        return db.Instructors.OrderBy(i => i.FullName)
-            .Select(i => new
+        var counts = db.Students.Where(s => s.InstructorId != null)
+            .GroupBy(s => s.InstructorId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToList().ToDictionary(x => x.Key!.Value, x => x.Count);
+
+        return db.Instructors.Include(i => i.Vehicle).ThenInclude(v => v!.Category)
+            .OrderBy(i => i.Kind).ThenBy(i => i.FullName).ToList()
+            .Select(i => (IRow)new InstructorItem
             {
-                i.Id, i.FullName, i.Phone,
-                Car = i.Vehicle != null ? i.Vehicle.Model + " · " + i.Vehicle.PlateNumber : "—",
-                Count = db.Students.Count(s => s.InstructorId == i.Id)
-            })
-            .ToList()
-            .Select(x => (IRow)new InstructorItem
-            {
-                Id = x.Id, Title = x.FullName, Phone = x.Phone, Car = x.Car, StudentsCount = x.Count
+                Id = i.Id,
+                Title = i.FullName,
+                Position = i.Kind == StaffKind.Teacher ? "Преподаватель" : "Инструктор",
+                Phone = i.Phone,
+                Category = i.Vehicle?.Category.Code ?? "—",
+                Car = i.Vehicle != null ? $"{i.Vehicle.Model} · {i.Vehicle.PlateNumber}" : "—",
+                StudentsCount = counts.TryGetValue(i.Id, out var n) ? n : 0
             }).ToList();
     }
 
@@ -185,16 +202,23 @@ public class InstructorsDef : DirectoryDef
     {
         using var db = new AppDbContext();
         var ins = id == null ? null : db.Instructors.Find(id.Value);
+        var kinds = new List<Option>
+        {
+            new("Instructor", "Инструктор (вождение)"),
+            new("Teacher", "Преподаватель (теория)")
+        };
         var cars = new List<Option> { new("", "— не закреплён —") };
-        cars.AddRange(Opts(db.Vehicles.OrderBy(v => v.Model).ToList(), v => v.Id, v => $"{v.Model} · {v.PlateNumber}"));
+        cars.AddRange(Opts(db.Vehicles.Include(v => v.Category).OrderBy(v => v.Category.Code).ThenBy(v => v.Model).ToList(),
+            v => v.Id, v => $"{v.Model} · {v.PlateNumber} · кат. {v.Category.Code}"));
 
         var fields = new List<FormField>
         {
+            new("Kind", "Должность", FieldKind.Combo, ins?.Kind.ToString() ?? "Instructor", Rules.Selected, options: kinds),
             new("FullName", "ФИО", FieldKind.Name, ins?.FullName ?? "", Rules.FullName),
             new("Phone", "Телефон", FieldKind.Phone,
                 ins != null ? (Rules.NormalizePhone(ins.Phone) is { } n ? Rules.FormatPhone(n) : ins.Phone) : "",
                 Rules.Phone, hint: "+375 (29) 123-45-67"),
-            new("VehicleId", "Автомобиль", FieldKind.Combo, ins?.VehicleId?.ToString() ?? "", null, options: cars),
+            new("VehicleId", "Автомобиль (только для инструктора)", FieldKind.Combo, ins?.VehicleId?.ToString() ?? "", null, options: cars),
         };
         if (id == null)
             fields.Add(new("CreateAccount", "Создать учётную запись для входа", FieldKind.Check, "1"));
@@ -210,6 +234,7 @@ public class VehicleItem : IRow
 {
     public int Id { get; init; }
     public string Title { get; init; } = "";    // модель
+    public string Category { get; init; } = "";
     public string Plate { get; init; } = "";
     public string Transmission { get; init; } = "";
     public string Owner { get; init; } = "";
@@ -217,8 +242,8 @@ public class VehicleItem : IRow
 
 public class VehiclesDef : DirectoryDef
 {
-    public override string? FilterPath => "Transmission";
-    public override string FilterAll => "Любая КПП";
+    public override string? FilterPath => "Category";
+    public override string FilterAll => "Все категории";
     public override string ItemName => "автомобиль";
     public override string NewTitle => "Новый автомобиль";
     public override string EditTitle => "Редактирование автомобиля";
@@ -226,6 +251,7 @@ public class VehiclesDef : DirectoryDef
     public override IReadOnlyList<Col> Columns { get; } = new List<Col>
     {
         new("Модель", "Title", 2),
+        new("Категория", "Category", 1),
         new("Госномер", "Plate", 1.2),
         new("КПП", "Transmission", 0.8),
         new("Инструктор", "Owner", 2),
@@ -234,16 +260,18 @@ public class VehiclesDef : DirectoryDef
     public override IReadOnlyList<IRow> Load()
     {
         using var db = new AppDbContext();
-        return db.Vehicles.OrderBy(v => v.Model)
-            .Select(v => new
+        var owners = db.Instructors.Where(i => i.VehicleId != null).ToList()
+                       .ToDictionary(i => i.VehicleId!.Value, i => i.FullName);
+        return db.Vehicles.Include(v => v.Category)
+            .OrderBy(v => v.Category.Code).ThenBy(v => v.Model).ToList()
+            .Select(v => (IRow)new VehicleItem
             {
-                v.Id, v.Model, v.PlateNumber, v.Transmission,
-                Owner = db.Instructors.Where(i => i.VehicleId == v.Id).Select(i => i.FullName).FirstOrDefault()
-            })
-            .ToList()
-            .Select(x => (IRow)new VehicleItem
-            {
-                Id = x.Id, Title = x.Model, Plate = x.PlateNumber, Transmission = x.Transmission, Owner = x.Owner ?? "—"
+                Id = v.Id,
+                Title = v.Model,
+                Category = v.Category.Code,
+                Plate = v.PlateNumber,
+                Transmission = v.Transmission,
+                Owner = owners.TryGetValue(v.Id, out var o) ? o : "—"
             }).ToList();
     }
 
@@ -251,9 +279,11 @@ public class VehiclesDef : DirectoryDef
     {
         using var db = new AppDbContext();
         var v = id == null ? null : db.Vehicles.Find(id.Value);
+        var cats = Opts(db.Categories.OrderBy(c => c.Code).ToList(), c => c.Id, c => c.Code);
         var kpp = new List<Option> { new("МКПП", "МКПП (механика)"), new("АКПП", "АКПП (автомат)") };
         return new List<FormField>
         {
+            new("CategoryId", "Категория", FieldKind.Combo, v?.CategoryId.ToString() ?? "", Rules.Selected, options: cats),
             new("Model", "Модель", FieldKind.Text, v?.Model ?? "", Rules.Model),
             new("Plate", "Госномер", FieldKind.Plate, v?.PlateNumber ?? "", Rules.Plate, hint: "1234 AB-7"),
             new("Transmission", "КПП", FieldKind.Combo, v?.Transmission ?? "МКПП", Rules.Selected, options: kpp),
