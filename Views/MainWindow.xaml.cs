@@ -38,6 +38,7 @@ public partial class MainWindow : Window
         };
         UserLogin.Text = user.Login;
         UserRole.Text = _roleName;
+        NavigationHub.Push = crumb => _nav.Push(crumb);
 
         // логотип ведёт на главную
         LogoPanel.MouseLeftButtonUp += (_, _) => _nav.Reset(_home);
@@ -70,6 +71,7 @@ public partial class MainWindow : Window
         {
             _clock.Stop();
             _searchTimer.Stop();
+            NavigationHub.Push = null;
             AppSettings.Changed -= ApplyAnimationSetting;
         };
         Loaded += (_, _) => ApplyAnimationSetting();
@@ -89,10 +91,14 @@ public partial class MainWindow : Window
         };
 
         _defs.Add(new("home", "\uE80F", home,
-            () => role == Role.Student ? (UserControl)new CabinetPage() : new DashboardPage()));
+            () => role == Role.Student
+                ? (UserControl)new StudentCardPage(Session.User!.StudentId ?? 0, personal: true)
+                : new DashboardPage()));
         _defs.Add(new("schedule", "\uE787", role == Role.Admin ? "Расписание" : "Моё расписание",
             () => new SchedulePage()));
-        _defs.Add(new("students", "\uE716", students, () => new DirectoryPage(new StudentsDef())));
+        // у курсанта своя карточка совпадает с кабинетом, отдельный пункт не нужен
+        if (role != Role.Student)
+            _defs.Add(new("students", "\uE716", students, () => new DirectoryPage(new StudentsDef())));
 
         if (role == Role.Admin)
         {
@@ -103,12 +109,13 @@ public partial class MainWindow : Window
             _defs.Add(new("payments", "\uE8C7", "Оплаты", () => new DirectoryPage(new PaymentsDef())));
             _defs.Add(new("balance", "\uE9D2", "Баланс", () => new DirectoryPage(new BalanceDef())));
         }
-        if (role is Role.Admin or Role.Instructor)
+        if (role == Role.Admin)   // у инструктора экзамены и допуск видны в карточке курсанта
         {
             _defs.Add(new("exams", "\uE8A5", "Экзамены", () => new DirectoryPage(new ExamsDef())));
             _defs.Add(new("admission", "\uE73E", "Допуск", () => new DirectoryPage(new AdmissionDef())));
         }
-        _defs.Add(new("reports", "\uE896", "Отчёты", () => new ReportsPage()));
+        if (role != Role.Student)   // курсант скачивает свою карточку прямо в кабинете
+            _defs.Add(new("reports", "\uE896", "Отчёты", () => new ReportsPage()));
         if (role == Role.Admin)
         {
             _defs.Add(new("backup", "\uE74E", "Резервные копии", () => new BackupPage()));
@@ -299,6 +306,15 @@ public partial class MainWindow : Window
         return row;
     }
 
+    /// <summary>Открывает карточку курсанта с хлебными крошками: Главная › Курсанты › Имя.</summary>
+    private void OpenStudentCard(int studentId, string fullName)
+    {
+        var list = _defs.FirstOrDefault(x => x.Key == "students");
+        if (list == null) return;
+        _nav.Reset(_home, new Crumb(list.Title, list.Factory),
+                   new Crumb(TextHelper.ShortName(fullName), () => new StudentCardPage(studentId)));
+    }
+
     /// <summary>Переход к найденной записи: открывается нужный раздел, запись выделяется.</summary>
     private void OpenHit(SearchHit h)
     {
@@ -307,15 +323,16 @@ public partial class MainWindow : Window
 
         switch (h.Kind)
         {
-            case HitKind.Student: Go("students", () => new DirectoryPage(new StudentsDef(), h.Id)); break;
+            case HitKind.Student: OpenStudentCard(h.Id, h.Title); break;
             case HitKind.Instructor: Go("instructors", () => new DirectoryPage(new InstructorsDef(), h.Id)); break;
             case HitKind.Vehicle: Go("vehicles", () => new DirectoryPage(new VehiclesDef(), h.Id)); break;
             case HitKind.Group: Go("groups", () => new DirectoryPage(new GroupsDef(), h.Id)); break;
             case HitKind.Category: Go("categories", () => new DirectoryPage(new CategoriesDef(), h.Id)); break;
             case HitKind.Lesson: Go("schedule", () => new SchedulePage(h.Date, h.Id)); break;
             case HitKind.Exam:
-                if (_role == Role.Student) Go("home", () => new CabinetPage());   // экзамены курсанта видны в кабинете
-                else Go("exams", () => new DirectoryPage(new ExamsDef(), h.Id));
+                if (_role == Role.Admin) Go("exams", () => new DirectoryPage(new ExamsDef(), h.Id));
+                else if (_role == Role.Student) Go("home", () => new DashboardPage());   // свои экзамены курсант видит в кабинете
+                else if (h.RelatedId != null) OpenStudentCard(h.RelatedId.Value, h.RelatedTitle ?? "Карточка");
                 break;
         }
     }

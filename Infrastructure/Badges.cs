@@ -11,8 +11,8 @@ public static class Badges
 {
     private enum Kind { None, Good, Bad, Warn }
 
-    private static readonly string[] Good = { "Сдан", "Допущен", "Оплачено", "Активна", "Все этапы сданы" };
-    private static readonly string[] Bad = { "Не сдан", "Есть долг", "Заблокирована" };
+    private static readonly string[] Good = { "Сдан", "Допущен", "Оплачено", "Активна", "Все этапы сданы", "Проведено" };
+    private static readonly string[] Bad = { "Не сдан", "Есть долг", "Заблокирована", "Пропущено" };
 
     private static Kind Classify(string? s)
     {
@@ -20,7 +20,8 @@ public static class Badges
         if (Good.Any(g => string.Equals(g, s, StringComparison.OrdinalIgnoreCase))) return Kind.Good;
         if (Bad.Any(b => string.Equals(b, s, StringComparison.OrdinalIgnoreCase))
             || s.StartsWith("Нет допуска", StringComparison.OrdinalIgnoreCase)) return Kind.Bad;
-        if (s.StartsWith("Вход закрыт", StringComparison.OrdinalIgnoreCase)) return Kind.Warn;
+        if (s.StartsWith("Вход закрыт", StringComparison.OrdinalIgnoreCase)
+            || s.StartsWith("Ожидает отметки", StringComparison.OrdinalIgnoreCase)) return Kind.Warn;
         return Kind.None;
     }
 
