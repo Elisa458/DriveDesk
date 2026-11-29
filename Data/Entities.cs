@@ -150,3 +150,26 @@ public class TheorySessionGroup
     public int GroupId { get; set; }
     public StudyGroup Group { get; set; } = null!;
 }
+
+/// <summary>Рабочий день сотрудника в недельном графике (DayOfWeek: 0 воскресенье … 6 суббота).</summary>
+public class StaffWorkDay
+{
+    public int Id { get; set; }
+    public int StaffId { get; set; }
+    public Instructor Staff { get; set; } = null!;
+    public int DayOfWeek { get; set; }
+    public bool IsWorking { get; set; }
+    public int StartMin { get; set; }      // минуты от начала суток
+    public int EndMin { get; set; }
+}
+
+/// <summary>Блокировка времени сотрудника: отпуск, выходной, перерыв. Курсант её не видит, ему просто недоступно это время.</summary>
+public class StaffBlock
+{
+    public int Id { get; set; }
+    public int StaffId { get; set; }
+    public Instructor Staff { get; set; } = null!;
+    public DateTime StartTime { get; set; }
+    public DateTime EndTime { get; set; }
+    public string? Reason { get; set; }
+}

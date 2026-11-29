@@ -190,6 +190,7 @@ public static class LessonService
             if (duration > quota.RemainingMin) return new(slots, QuotaMessage(quota));
         }
 
+        var avail = AvailabilityService.Load(db, instructorId);   // рабочие часы и блокировки инструктора
         var day = LoadDay(db, date, studentId, instructorId, vehicleId, ignoreId);
         var groupId = db.Students.Where(s => s.Id == studentId).Select(s => s.GroupId).First();
         var theory = TheoryService.SessionsOnDay(db, date, groupId);   // у группы в это время теория
@@ -198,6 +199,7 @@ public static class LessonService
         {
             var start = date.Date + t;
             if (start <= now) continue;
+            if (avail.WhyNot(start, start.AddMinutes(duration)) != null) continue;   // выходной, вне графика или блокировка
             bool theoryBusy = theory.Any(s => start < s.StartTime.AddMinutes(s.DurationMin) && start.AddMinutes(duration) > s.StartTime);
             if (!theoryBusy && FindConflicts(day, start, duration, studentId, instructorId, vehicleId).Count == 0)
                 slots.Add(t);
@@ -228,6 +230,11 @@ public static class LessonService
 
         if (d.Type == LessonType.Driving && instr.Kind != StaffKind.Instructor) e.Add("Вождение ведёт только инструктор");
         if (d.Type == LessonType.Theory && instr.Kind != StaffKind.Teacher) e.Add("Теорию ведёт только преподаватель");
+
+        // рабочий график и блокировки: курсанту причина не раскрывается
+        var why = AvailabilityService.Load(db, d.InstructorId).WhyNot(d.Start, end);
+        if (why != null)
+            e.Add(Session.User?.Role == Role.Student ? "Инструктор в это время недоступен" : $"Сотрудник недоступен: {why}");
 
         if (d.Type == LessonType.Driving)
         {

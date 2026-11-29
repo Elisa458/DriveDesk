@@ -40,6 +40,7 @@ public partial class App : Application
             Seeder.Seed(db);               // тестовые данные, если БД пустая
             Seeder.SeedPayments(db);       // тестовые оплаты (один раз)
             Seeder.SeedTheory(db);         // тестовые занятия теории (один раз)
+            Seeder.SeedBlocks(db);         // тестовая блокировка времени (один раз)
         }
         catch (Exception ex)
         {

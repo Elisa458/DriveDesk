@@ -142,6 +142,11 @@ public static class TheoryService
         var teacher = db.Instructors.Find(d.TeacherId);
         if (teacher == null) e.Add("Преподаватель не найден");
         else if (teacher.Kind != StaffKind.Teacher) e.Add("Теорию ведёт только преподаватель");
+        else
+        {
+            var why = AvailabilityService.Load(db, teacher.Id).WhyNot(d.Start, end);
+            if (why != null) e.Add($"Преподаватель недоступен: {why}");
+        }
 
         var groupIds = d.GroupIds.Distinct().ToList();
         if (groupIds.Count == 0) e.Add("Выберите хотя бы одну группу");
@@ -178,12 +183,14 @@ public static class TheoryService
         if (groupIds.Count == 0) return new(slots, "Выберите хотя бы одну группу");
 
         using var db = new AppDbContext();
+        var avail = AvailabilityService.Load(db, teacherId.Value);
         var len = TimeSpan.FromMinutes(duration);
         for (var t = TimeSpan.FromHours(LessonService.OpenHour); t + len <= TimeSpan.FromHours(LessonService.CloseHour);
              t += TimeSpan.FromMinutes(LessonService.StepMin))
         {
             var start = date.Date + t;
             if (start <= now) continue;
+            if (avail.WhyNot(start, start.AddMinutes(duration)) != null) continue;   // график и блокировки преподавателя
             if (Conflicts(db, start, duration, teacherId.Value, groupIds, ignoreId).Count == 0) slots.Add(t);
         }
         return new(slots, null);

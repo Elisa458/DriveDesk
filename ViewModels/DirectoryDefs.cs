@@ -163,6 +163,9 @@ public class InstructorsDef : DirectoryDef
     public override string? FilterPath => "Position";
     public override string FilterAll => "Все должности";
     public override string ItemName => "сотрудника";
+    public override string? DetailsButton => "График и блокировки";
+    public override Crumb? Details(IRow row)
+        => new Crumb($"График: {TextHelper.ShortName(row.Title)}", () => new StaffSchedulePage(row.Id));
     public override string NewTitle => "Новый сотрудник";
     public override string EditTitle => "Редактирование сотрудника";
 

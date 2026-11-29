@@ -42,6 +42,28 @@ public static class SchemaUpgrader
             "CONSTRAINT \"FK_TheorySessionGroups_Groups_GroupId\" FOREIGN KEY (\"GroupId\") REFERENCES \"Groups\" (\"Id\") ON DELETE RESTRICT)");
         db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_TheorySessionGroups_GroupId\" ON \"TheorySessionGroups\" (\"GroupId\")");
 
+        db.Database.ExecuteSqlRaw(
+            "CREATE TABLE IF NOT EXISTS \"StaffWorkDays\" (" +
+            "\"Id\" INTEGER NOT NULL CONSTRAINT \"PK_StaffWorkDays\" PRIMARY KEY AUTOINCREMENT, " +
+            "\"StaffId\" INTEGER NOT NULL, " +
+            "\"DayOfWeek\" INTEGER NOT NULL, " +
+            "\"IsWorking\" INTEGER NOT NULL, " +
+            "\"StartMin\" INTEGER NOT NULL, " +
+            "\"EndMin\" INTEGER NOT NULL, " +
+            "CONSTRAINT \"CK_StaffWorkDays_Time\" CHECK (StartMin >= 0 AND EndMin <= 1440 AND StartMin < EndMin), " +
+            "CONSTRAINT \"FK_StaffWorkDays_Instructors_StaffId\" FOREIGN KEY (\"StaffId\") REFERENCES \"Instructors\" (\"Id\") ON DELETE CASCADE)");
+        db.Database.ExecuteSqlRaw("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_StaffWorkDays_StaffId_DayOfWeek\" ON \"StaffWorkDays\" (\"StaffId\", \"DayOfWeek\")");
+        db.Database.ExecuteSqlRaw(
+            "CREATE TABLE IF NOT EXISTS \"StaffBlocks\" (" +
+            "\"Id\" INTEGER NOT NULL CONSTRAINT \"PK_StaffBlocks\" PRIMARY KEY AUTOINCREMENT, " +
+            "\"StaffId\" INTEGER NOT NULL, " +
+            "\"StartTime\" TEXT NOT NULL, " +
+            "\"EndTime\" TEXT NOT NULL, " +
+            "\"Reason\" TEXT NULL, " +
+            "CONSTRAINT \"CK_StaffBlocks_Time\" CHECK (EndTime > StartTime), " +
+            "CONSTRAINT \"FK_StaffBlocks_Instructors_StaffId\" FOREIGN KEY (\"StaffId\") REFERENCES \"Instructors\" (\"Id\") ON DELETE CASCADE)");
+        db.Database.ExecuteSqlRaw("CREATE INDEX IF NOT EXISTS \"IX_StaffBlocks_StaffId\" ON \"StaffBlocks\" (\"StaffId\")");
+
         if (!HasColumn(db, "Lessons", "IsExtra"))
             db.Database.ExecuteSqlRaw("ALTER TABLE \"Lessons\" ADD COLUMN \"IsExtra\" INTEGER NOT NULL DEFAULT 0");
 
