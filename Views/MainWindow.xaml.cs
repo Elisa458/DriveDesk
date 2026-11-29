@@ -96,6 +96,10 @@ public partial class MainWindow : Window
                 : new DashboardPage()));
         _defs.Add(new("schedule", "\uE787", role == Role.Admin ? "Расписание" : "Моё расписание",
             () => new SchedulePage()));
+        // сотрудник сам управляет своим рабочим графиком и блокировками
+        if (role == Role.Instructor)
+            _defs.Add(new("availability", "\uE823", "Мой график", () => new StaffSchedulePage(Session.User!.InstructorId ?? 0)));
+
         // у курсанта своя карточка совпадает с кабинетом, отдельный пункт не нужен
         if (role != Role.Student && !Session.IsTeacher)
             _defs.Add(new("students", "\uE716", students, () => new DirectoryPage(new StudentsDef())));

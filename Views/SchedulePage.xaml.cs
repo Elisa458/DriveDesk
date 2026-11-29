@@ -21,6 +21,7 @@ public partial class SchedulePage : UserControl
     private int? _myStudentId;
     private int? _myInstructorId;
     private DrivingQuota? _quota;
+    private int? _myStaffId;
     private readonly bool _ready;
 
     public SchedulePage(DateTime? focusDate = null, int? selectId = null)
@@ -45,6 +46,8 @@ public partial class SchedulePage : UserControl
             _myInstructorId = st?.InstructorId;
             if (st != null) _quota = LessonService.GetQuota(db, st.Id);
         }
+
+        if (role == Role.Instructor) _myStaffId = Session.User.InstructorId;
 
         _ready = true;
         Render();
@@ -108,6 +111,15 @@ public partial class SchedulePage : UserControl
             }
             header.Children.Add(titlePanel);
             Week.Children.Add(header);
+
+            // сотруднику показываем, почему день или время недоступны для записи
+            if (_myStaffId != null)
+                foreach (var note in AvailabilityService.DayNotes(_myStaffId.Value, day))
+                {
+                    var noteText = new TextBlock { Text = note, FontSize = 12, Margin = new Thickness(0, 0, 0, 6) };
+                    noteText.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
+                    Week.Children.Add(noteText);
+                }
 
             var items = list.Where(l => l.Start.Date == day).ToList();
             if (items.Count == 0)
