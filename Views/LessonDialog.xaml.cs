@@ -43,8 +43,11 @@ public partial class LessonDialog : Window
         SaveBtn.Content = existing != null ? "Сохранить" : _admin ? "Добавить" : "Записаться";
         Title = TitleText.Text;
 
-        CbType.ItemsSource = new List<Option> { new("Driving", "Вождение"), new("Theory", "Теория") };
-        if (!_admin) CbType.IsEnabled = false;   // курсант записывается только на вождение
+        // Теория назначается группам отдельным окном; здесь только вождение (старое индивидуальное занятие теории остаётся видимым)
+        var typeOptions = new List<Option> { new("Driving", "Вождение") };
+        if (existing?.Type == LessonType.Theory) typeOptions.Add(new("Theory", "Теория"));
+        CbType.ItemsSource = typeOptions;
+        CbType.IsEnabled = false;
         CbDuration.ItemsSource = new[] { 45, 60, 90, 120 }.Select(m => new Option(m.ToString(), $"{m} мин")).ToList();
 
         using (var db = new AppDbContext())
