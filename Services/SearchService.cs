@@ -5,7 +5,8 @@ namespace DriveDesk.Services;
 
 public enum HitKind { Student, Instructor, Vehicle, Group, Category, Lesson, Exam }
 
-public record SearchHit(HitKind Kind, int Id, string Title, string Subtitle, DateTime? Date = null);
+public record SearchHit(HitKind Kind, int Id, string Title, string Subtitle, DateTime? Date = null,
+                        int? RelatedId = null, string? RelatedTitle = null);
 public record SearchGroup(string Title, List<SearchHit> Hits);
 
 /// <summary>
@@ -130,7 +131,7 @@ public static class SearchService
         // ---------- экзамены ----------
         var exams = eq.Select(e => new
         {
-            e.Id, e.Stage, e.Attempt, e.Date, e.Score, e.Passed,
+            e.Id, e.StudentId, e.Stage, e.Attempt, e.Date, e.Score, e.Passed,
             Student = e.Student.FullName
         }).ToList();
         Add(result, "Экзамены", exams
@@ -139,7 +140,7 @@ public static class SearchService
             .OrderByDescending(e => e.Date).Take(PerGroup)
             .Select(e => new SearchHit(HitKind.Exam, e.Id,
                 $"{TextHelper.ShortName(e.Student)}: {ExamRules.Title(e.Stage)}",
-                $"попытка {e.Attempt} · {e.Date:dd.MM.yyyy} · {(e.Passed ? "сдан" : "не сдан")}, баллы {e.Score}")));
+                $"попытка {e.Attempt} · {e.Date:dd.MM.yyyy} · {(e.Passed ? "сдан" : "не сдан")}, баллы {e.Score}", null, e.StudentId, e.Student)));
 
         return result;
     }
