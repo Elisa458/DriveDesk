@@ -6,6 +6,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <RootNamespace>DriveDesk</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Product>DriveDesk</Product>
+    <Description>Учёт курсантов, занятий и экзаменов автошколы</Description>
+    <Version>1.0.0</Version>
+    <!-- без папок локализации библиотек: меньше файлов в публикации -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
@@ -14,7 +20,9 @@
     <PackageReference Include="QuestPDF" Version="2024.12.3" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Шрифты встраиваются в exe: на любом ПК интерфейс выглядит одинаково -->
+    <!-- Шрифты и иконка встраиваются в exe: на любом ПК приложение выглядит одинаково -->
     <Resource Include="Fonts\*.ttf" />
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\app-256.png" />
   </ItemGroup>
 </Project>

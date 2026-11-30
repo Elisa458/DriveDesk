@@ -42,11 +42,8 @@
                     </StackPanel>
                     <StackPanel x:Name="LogoPanel" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
                                 Background="Transparent" Cursor="Hand" ToolTip="На главную">
-                        <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource AccentBrush}">
-                            <TextBlock Text="D" FontFamily="{StaticResource HeadingFont}" FontWeight="Bold" FontSize="18"
-                                       Foreground="{DynamicResource OnAccentBrush}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        <Image Source="pack://application:,,,/Assets/app-256.png" Width="36" Height="36"
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
                         <TextBlock Text="DriveDesk" Style="{StaticResource H2}" Margin="12,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
 
