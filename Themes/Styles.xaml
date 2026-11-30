@@ -15,6 +15,7 @@
         <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="UseLayoutRounding" Value="True"/>
+        <Setter Property="Icon" Value="pack://application:,,,/Assets/app-256.png"/>
         <Setter Property="Template" Value="{DynamicResource AppWindowTemplate}"/>
         <Setter Property="shell:WindowChrome.WindowChrome">
             <Setter.Value>
@@ -600,11 +601,8 @@
                                     infra:ChromeActions.Action="Close"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                            <Border Width="18" Height="18" CornerRadius="5" Background="{DynamicResource AccentBrush}">
-                                <TextBlock Text="D" FontFamily="{StaticResource HeadingFont}" FontWeight="Bold" FontSize="11"
-                                           Foreground="{DynamicResource OnAccentBrush}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
+                            <Image Source="pack://application:,,,/Assets/app-256.png" Width="18" Height="18"
+                                   RenderOptions.BitmapScalingMode="HighQuality"/>
                             <TextBlock Text="{Binding Title, RelativeSource={RelativeSource TemplatedParent}}"
                                        Margin="10,0,0,0" FontSize="12" VerticalAlignment="Center"
                                        Foreground="{DynamicResource MutedBrush}"/>

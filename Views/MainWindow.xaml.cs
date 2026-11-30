@@ -13,7 +13,7 @@ namespace DriveDesk.Views;
 
 public partial class MainWindow : Window
 {
-    private sealed record NavDef(string Key, string Icon, string Title, Func<UserControl> Factory);
+    private sealed record NavDef(string Key, string Icon, string Title, Func<UserControl> Factory, string? Group = null);
 
     private readonly Navigator _nav = new();
     private readonly List<(RadioButton Btn, NavDef Def)> _items = new();
@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         UserLogin.Text = user.Login;
         UserRole.Text = _roleName;
         NavigationHub.Push = crumb => _nav.Push(crumb);
+        NavigationHub.SetTab = crumb => _nav.SetTab(crumb);
 
         // логотип ведёт на главную
         LogoPanel.MouseLeftButtonUp += (_, _) => _nav.Reset(_home);
@@ -66,12 +67,14 @@ public partial class MainWindow : Window
         };
 
         _nav.Navigated += OnNavigated;
+        _nav.StackChanged += () => BuildCrumbs(_nav.Stack);
         AppSettings.Changed += ApplyAnimationSetting;
         Closed += (_, _) =>
         {
             _clock.Stop();
             _searchTimer.Stop();
             NavigationHub.Push = null;
+            NavigationHub.SetTab = null;
             AppSettings.Changed -= ApplyAnimationSetting;
         };
         Loaded += (_, _) => ApplyAnimationSetting();
@@ -83,55 +86,65 @@ public partial class MainWindow : Window
     private void BuildMenu(Role role)
     {
         string home = role == Role.Student ? "Мой кабинет" : "Главная";
-        string students = role switch
-        {
-            Role.Student => "Моя карточка",
-            Role.Instructor => "Мои курсанты",
-            _ => "Курсанты"
-        };
+        void Add(string key, string icon, string title, Func<UserControl> factory, string? group = null)
+            => _defs.Add(new NavDef(key, icon, title, factory, group));
 
-        _defs.Add(new("home", "\uE80F", home,
+        Add("home", "\uE80F", home,
             () => role == Role.Student
                 ? (UserControl)new StudentCardPage(Session.User!.StudentId ?? 0, personal: true)
-                : new DashboardPage()));
-        _defs.Add(new("schedule", "\uE787", role == Role.Admin ? "Расписание" : "Моё расписание",
-            () => new SchedulePage()));
-        // сотрудник сам управляет своим рабочим графиком и блокировками
-        if (role == Role.Instructor)
-            _defs.Add(new("availability", "\uE823", "Мой график", () => new StaffSchedulePage(Session.User!.InstructorId ?? 0)));
-
-        // у курсанта своя карточка совпадает с кабинетом, отдельный пункт не нужен
-        if (role != Role.Student && !Session.IsTeacher)
-            _defs.Add(new("students", "\uE716", students, () => new DirectoryPage(new StudentsDef())));
+                : new DashboardPage());
 
         if (role == Role.Admin)
         {
-            _defs.Add(new("instructors", "\uE77B", "Инструкторы", () => new DirectoryPage(new InstructorsDef())));
-            _defs.Add(new("vehicles", "\uE804", "Машины", () => new DirectoryPage(new VehiclesDef())));
-            _defs.Add(new("groups", "\uE8F1", "Группы", () => new DirectoryPage(new GroupsDef())));
-            _defs.Add(new("categories", "\uE8EC", "Категории", () => new DirectoryPage(new CategoriesDef())));
-            _defs.Add(new("payments", "\uE8C7", "Оплаты", () => new DirectoryPage(new PaymentsDef())));
-            _defs.Add(new("balance", "\uE9D2", "Баланс", () => new DirectoryPage(new BalanceDef())));
+            // у администратора пункты сгруппированы, у каждой группы свой подзаголовок
+            Add("students", "\uE716", "Курсанты", () => new DirectoryPage(new StudentsDef()), "Люди");
+            Add("instructors", "\uE77B", "Сотрудники", () => new DirectoryPage(new InstructorsDef()), "Люди");
+            Add("users", "\uE72E", "Пользователи", () => new DirectoryPage(new UsersDef()), "Люди");
+
+            Add("schedule", "\uE787", "Расписание", () => new SchedulePage(), "Обучение");
+            Add("groups", "\uE8F1", "Группы", () => new DirectoryPage(new GroupsDef()), "Обучение");
+            Add("categories", "\uE8EC", "Категории", () => new DirectoryPage(new CategoriesDef()), "Обучение");
+            Add("vehicles", "\uE804", "Автомобили", () => new DirectoryPage(new VehiclesDef()), "Обучение");
+            Add("exams", "\uE8A5", "Экзамены и допуск", () => ExamsTabs(), "Обучение");
+
+            Add("payments", "\uE8C7", "Оплаты и баланс", () => FinanceTabs(), "Финансы");
+
+            Add("reports", "\uE896", "Отчёты", () => new ReportsPage(), "Система");
+            Add("backup", "\uE74E", "Резервные копии", () => new BackupPage(), "Система");
+            Add("audit", "\uE81C", "Журнал действий", () => new AuditPage(), "Система");
+            Add("settings", "\uE713", "Настройки", () => new SettingsPage(), "Система");
         }
-        if (role == Role.Admin)   // у инструктора экзамены и допуск видны в карточке курсанта
+        else
         {
-            _defs.Add(new("exams", "\uE8A5", "Экзамены", () => new DirectoryPage(new ExamsDef())));
-            _defs.Add(new("admission", "\uE73E", "Допуск", () => new DirectoryPage(new AdmissionDef())));
+            Add("schedule", "\uE787", "Моё расписание", () => new SchedulePage());
+            if (role == Role.Instructor)
+                Add("availability", "\uE823", "Мой график", () => new StaffSchedulePage(Session.User!.InstructorId ?? 0));
+            if (role == Role.Instructor && !Session.IsTeacher)
+                Add("students", "\uE716", "Мои курсанты", () => new DirectoryPage(new StudentsDef()));
+            if (role == Role.Instructor)
+                Add("reports", "\uE896", "Отчёты", () => new ReportsPage());
+            Add("settings", "\uE713", "Настройки", () => new SettingsPage());
         }
-        if (role != Role.Student)   // курсант скачивает свою карточку прямо в кабинете
-            _defs.Add(new("reports", "\uE896", "Отчёты", () => new ReportsPage()));
-        if (role == Role.Admin)
-        {
-            _defs.Add(new("backup", "\uE74E", "Резервные копии", () => new BackupPage()));
-            _defs.Add(new("users", "\uE72E", "Пользователи", () => new DirectoryPage(new UsersDef())));
-            _defs.Add(new("audit", "\uE81C", "Журнал действий", () => new AuditPage()));
-        }
-        _defs.Add(new("settings", "\uE713", "Настройки", () => new SettingsPage()));
 
         _home = new Crumb(home, _defs[0].Factory);
 
+        string? lastGroup = null;
         foreach (var d in _defs)
         {
+            if (d.Group != null && d.Group != lastGroup)
+            {
+                var caption = new TextBlock
+                {
+                    Text = d.Group.ToUpper(),
+                    FontSize = 10.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Margin = new Thickness(26, 16, 0, 6)
+                };
+                caption.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+                NavPanel.Children.Add(caption);
+            }
+            lastGroup = d.Group;
+
             var rb = new RadioButton
             {
                 Style = (Style)FindResource("NavItem"),
@@ -143,6 +156,19 @@ public partial class MainWindow : Window
             _items.Add((rb, d));
         }
     }
+
+    // страницы с вкладками: активная вкладка показывается последней хлебной крошкой
+    private static UserControl ExamsTabs(int? focusExamId = null) => new TabsPage("Экзамены и допуск", new[]
+    {
+        new TabsPage.TabDef("Экзамены", () => new DirectoryPage(new ExamsDef(), focusExamId)),
+        new TabsPage.TabDef("Допуск", () => new DirectoryPage(new AdmissionDef()))
+    });
+
+    private static UserControl FinanceTabs() => new TabsPage("Оплаты и баланс", new[]
+    {
+        new TabsPage.TabDef("Платежи", () => new DirectoryPage(new PaymentsDef())),
+        new TabsPage.TabDef("Баланс", () => new DirectoryPage(new BalanceDef()))
+    });
 
     private UIElement MakeNavContent(NavDef d)
     {
@@ -334,7 +360,7 @@ public partial class MainWindow : Window
             case HitKind.Category: Go("categories", () => new DirectoryPage(new CategoriesDef(), h.Id)); break;
             case HitKind.Lesson: Go("schedule", () => new SchedulePage(h.Date, h.Id)); break;
             case HitKind.Exam:
-                if (_role == Role.Admin) Go("exams", () => new DirectoryPage(new ExamsDef(), h.Id));
+                if (_role == Role.Admin) Go("exams", () => ExamsTabs(h.Id));
                 else if (_role == Role.Student) Go("home", () => new DashboardPage());   // свои экзамены курсант видит в кабинете
                 else if (h.RelatedId != null) OpenStudentCard(h.RelatedId.Value, h.RelatedTitle ?? "Карточка");
                 break;

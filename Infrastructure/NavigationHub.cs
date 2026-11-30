@@ -4,4 +4,7 @@ namespace DriveDesk.Infrastructure;
 public static class NavigationHub
 {
     public static Action<Crumb>? Push { get; set; }
+
+    /// <summary>Страница с вкладками сообщает, какая вкладка открыта (для хлебных крошек).</summary>
+    public static Action<Crumb>? SetTab { get; set; }
 }
