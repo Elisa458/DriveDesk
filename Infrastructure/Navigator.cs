@@ -2,7 +2,7 @@ using System.Windows.Controls;
 
 namespace DriveDesk.Infrastructure;
 
-public record Crumb(string Title, Func<UserControl> Factory);
+public record Crumb(string Title, Func<UserControl> Factory, bool IsTab = false);
 
 /// <summary>Стек навигации: из него строятся «хлебные крошки», каждая крошка кликабельна.</summary>
 public class Navigator
@@ -11,6 +11,17 @@ public class Navigator
 
     public IReadOnlyList<Crumb> Stack => _stack;
     public event Action<UserControl, IReadOnlyList<Crumb>>? Navigated;
+
+    /// <summary>Изменился только стек крошек (например, переключена вкладка), страница не пересоздаётся.</summary>
+    public event Action? StackChanged;
+
+    /// <summary>Вкладка страницы показывается последней крошкой: при переключении она заменяется.</summary>
+    public void SetTab(Crumb tab)
+    {
+        if (_stack.Count > 0 && _stack[^1].IsTab) _stack[^1] = tab;
+        else _stack.Add(tab);
+        StackChanged?.Invoke();
+    }
 
     public void Reset(params Crumb[] crumbs)
     {
