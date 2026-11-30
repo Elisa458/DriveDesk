@@ -1,0 +1,89 @@
+<UserControl x:Class="DriveDesk.Views.ReportsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,14,0">
+
+            <!-- 1. Карточка прогресса -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Карточка прогресса курсанта" Style="{StaticResource H2}"/>
+                    <TextBlock Text="Часы, допуск к экзаменам, результаты экзаменов и проведённые занятия."
+                               Style="{StaticResource Caption}" Margin="0,6,0,14"/>
+                    <TextBlock Text="Курсант" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="CbStudent" ItemTemplate="{StaticResource OptionTemplate}" SelectedValuePath="Key"/>
+                    <TextBlock x:Name="TxtStudent" Visibility="Collapsed" FontWeight="SemiBold"/>
+                    <TextBlock Text="Формат" Style="{StaticResource Caption}" Margin="0,14,0,6"/>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="CardPdf" Content="PDF" GroupName="CardFmt" IsChecked="True" Style="{StaticResource SegmentRadio}"/>
+                        <RadioButton x:Name="CardXlsx" Content="Excel" GroupName="CardFmt" Style="{StaticResource SegmentRadio}"/>
+                    </StackPanel>
+                    <Button Content="Сохранить отчёт…" Style="{StaticResource AccentButton}" HorizontalAlignment="Left"
+                            Margin="0,16,0,0" Click="Card_Click"/>
+                    <TextBlock x:Name="CardMsg" Foreground="{DynamicResource DangerBrush}" FontSize="12"
+                               TextWrapping="Wrap" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- 2. Итоги экзаменов по группе -->
+            <Border x:Name="GroupCard" Style="{StaticResource Card}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Итоги экзаменов по группе за период" Style="{StaticResource H2}"/>
+                    <TextBlock Text="Попытки и результаты, доля сдавших, сдавших с первой попытки, средний результат по этапам."
+                               Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,14"/>
+                    <TextBlock Text="Группа" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="CbGroup" ItemTemplate="{StaticResource OptionTemplate}" SelectedValuePath="Key"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="С (дд.мм.гггг)" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="TbFrom" Width="140"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="По (дд.мм.гггг)" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="TbTo" Width="140"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="Формат" Style="{StaticResource Caption}" Margin="0,14,0,6"/>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="GrpPdf" Content="PDF" GroupName="GrpFmt" IsChecked="True" Style="{StaticResource SegmentRadio}"/>
+                        <RadioButton x:Name="GrpXlsx" Content="Excel" GroupName="GrpFmt" Style="{StaticResource SegmentRadio}"/>
+                        <RadioButton x:Name="GrpCsv" Content="CSV" GroupName="GrpFmt" Style="{StaticResource SegmentRadio}"/>
+                    </StackPanel>
+                    <Button Content="Сохранить отчёт…" Style="{StaticResource AccentButton}" HorizontalAlignment="Left"
+                            Margin="0,16,0,0" Click="Group_Click"/>
+                    <TextBlock x:Name="GroupMsg" Foreground="{DynamicResource DangerBrush}" FontSize="12"
+                               TextWrapping="Wrap" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- 3. Загрузка инструкторов -->
+            <Border x:Name="LoadCard" Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Загрузка инструкторов за месяц" Style="{StaticResource H2}"/>
+                    <TextBlock Text="Проведённые, запланированные и отменённые занятия, часы вождения и теории."
+                               Style="{StaticResource Caption}" Margin="0,6,0,14"/>
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Месяц" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="CbMonth" Width="180"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Год" Style="{StaticResource Caption}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="TbYear" Width="100"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="Формат" Style="{StaticResource Caption}" Margin="0,14,0,6"/>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="LoadPdf" Content="PDF" GroupName="LoadFmt" IsChecked="True" Style="{StaticResource SegmentRadio}"/>
+                        <RadioButton x:Name="LoadXlsx" Content="Excel" GroupName="LoadFmt" Style="{StaticResource SegmentRadio}"/>
+                        <RadioButton x:Name="LoadCsv" Content="CSV" GroupName="LoadFmt" Style="{StaticResource SegmentRadio}"/>
+                    </StackPanel>
+                    <Button Content="Сохранить отчёт…" Style="{StaticResource AccentButton}" HorizontalAlignment="Left"
+                            Margin="0,16,0,0" Click="Load_Click"/>
+                    <TextBlock x:Name="LoadMsg" Foreground="{DynamicResource DangerBrush}" FontSize="12"
+                               TextWrapping="Wrap" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
