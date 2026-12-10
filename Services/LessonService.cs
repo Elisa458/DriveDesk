@@ -42,6 +42,7 @@ public static class LessonService
             {
                 l.Id, l.StartTime, l.DurationMin, l.Type, l.Status, l.StudentId, l.InstructorId, l.Comment, l.IsExtra,
                 Student = l.Student.FullName,
+                Group = l.Student.Group.Name,
                 Instructor = l.Instructor != null ? l.Instructor.FullName : "",
                 Vehicle = l.Vehicle != null ? l.Vehicle.Model + " · " + l.Vehicle.PlateNumber : ""
             })
@@ -50,7 +51,7 @@ public static class LessonService
             {
                 Id = x.Id, Start = x.StartTime, DurationMin = x.DurationMin, Type = x.Type, Status = x.Status,
                 StudentId = x.StudentId, StudentName = x.Student, InstructorId = x.InstructorId,
-                InstructorName = x.Instructor, Vehicle = x.Vehicle, Comment = x.Comment, IsExtra = x.IsExtra
+                InstructorName = x.Instructor, Vehicle = x.Vehicle, Comment = x.Comment, IsExtra = x.IsExtra, GroupName = x.Group
             }).ToList();
 
         // занятия теории для групп показываются в том же расписании
@@ -113,6 +114,23 @@ public static class LessonService
     {
         using var db = new AppDbContext();
         return GetQuota(db, studentId, ignoreLessonId);
+    }
+
+    /// <summary>Курсанту нельзя записываться на вождение, пока не проведена нужная доля теории. Возвращает причину или null.</summary>
+    public static string? DrivingGateMessage(AppDbContext db, int studentId)
+    {
+        int percent = AppSettings.Current.DrivingAfterTheoryPercent;
+        if (percent <= 0) return null;
+        var p = ProgressService.Evaluate(db, studentId);
+        double need = Math.Ceiling(p.TheoryRequired * percent / 100.0 * 2) / 2;   // округляем до получаса вверх
+        if (p.TheoryDone >= need) return null;
+        return $"Запись на вождение откроется после {need:0.#} ч теории: сейчас проведено {p.TheoryDone:0.#} из {p.TheoryRequired} ч";
+    }
+
+    public static string? DrivingGateMessage(int studentId)
+    {
+        using var db = new AppDbContext();
+        return DrivingGateMessage(db, studentId);
     }
 
     private static string QuotaMessage(DrivingQuota q)
@@ -186,6 +204,8 @@ public static class LessonService
         {
             if (type != LessonType.Driving)
                 return new(slots, "Курсант записывается только на вождение. Теорию назначает администратор.");
+            var gate = DrivingGateMessage(db, studentId);
+            if (gate != null) return new(slots, gate);
             var quota = GetQuota(db, studentId, ignoreId);
             if (duration > quota.RemainingMin) return new(slots, QuotaMessage(quota));
         }
@@ -292,6 +312,8 @@ public static class LessonService
                 return SaveResult.Fail("Записаться можно только к закреплённому за вами инструктором");
             if (d.Type != LessonType.Driving)
                 return SaveResult.Fail("Курсант записывается только на вождение. Теорию назначает администратор.");
+            var gate = DrivingGateMessage(db, d.StudentId);
+            if (gate != null) return SaveResult.Fail(gate);
         }
 
         var errors = ValidateDraft(db, d, null, out var vehicleId);

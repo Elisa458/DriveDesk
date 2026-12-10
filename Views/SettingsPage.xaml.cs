@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using DriveDesk.Infrastructure;
+using DriveDesk.Services;
 using DriveDesk.Validation;
 
 namespace DriveDesk.Views;
@@ -21,8 +22,10 @@ public partial class SettingsPage : UserControl
         if (Session.IsAdmin)
         {
             RulesCard.Visibility = Visibility.Visible;
+            DataCard.Visibility = Visibility.Visible;
             MinAgeBox.Text = AppSettings.Current.MinStudentAge.ToString();
             CancelHoursBox.Text = AppSettings.Current.CancelHours.ToString();
+            GateBox.Text = AppSettings.Current.DrivingAfterTheoryPercent.ToString();
             RequirePaymentBox.IsChecked = AppSettings.Current.RequirePayment;
         }
         _loading = false;
@@ -57,6 +60,35 @@ public partial class SettingsPage : UserControl
         AppSettings.Save();
     }
 
+    private void CheckData_Click(object sender, RoutedEventArgs e)
+    {
+        var owner = Window.GetWindow(this);
+        var issues = ConsistencyService.Check();
+        if (issues.Count == 0)
+        {
+            MessageDialog.Show(owner, "Проверка данных", "Несоответствий не найдено.");
+            return;
+        }
+
+        int fixable = issues.Count(i => i.ExamId != null);
+        var text = $"Найдено несоответствий: {issues.Count}.\n\n" +
+                   string.Join("\n", issues.Take(9).Select(i => $"• {i.Student}: {i.Text}")) +
+                   (issues.Count > 9 ? $"\n… и ещё {issues.Count - 9}" : "");
+
+        if (fixable == 0)
+        {
+            MessageDialog.Show(owner, "Проверка данных", text + "\n\nИсправьте вручную или пересоздайте базу.");
+            return;
+        }
+        if (MessageDialog.Confirm(owner, "Проверка данных",
+                text + $"\n\nУдалить записи результатов, нарушающие порядок ({fixable})? Остальные пункты нужно исправить вручную.",
+                "Удалить записи", danger: true))
+        {
+            int removed = ConsistencyService.FixExams();
+            MessageDialog.Show(owner, "Готово", $"Удалено записей: {removed}. Запустите проверку ещё раз, чтобы убедиться.");
+        }
+    }
+
     private void Digits_Input(object sender, TextCompositionEventArgs e)
         => e.Handled = !e.Text.All(char.IsDigit);
 
@@ -69,6 +101,11 @@ public partial class SettingsPage : UserControl
         {
             err = Rules.IntRange(CancelHoursBox.Text, 1, 72);
             if (err != null) err = "Срок отмены: " + err;
+            else
+            {
+                err = Rules.IntRange(GateBox.Text, 0, 100);
+                if (err != null) err = "Порог теории: " + err;
+            }
         }
         if (err != null)
         {
@@ -78,6 +115,7 @@ public partial class SettingsPage : UserControl
         }
         AppSettings.Current.MinStudentAge = int.Parse(MinAgeBox.Text);
         AppSettings.Current.CancelHours = int.Parse(CancelHoursBox.Text);
+        AppSettings.Current.DrivingAfterTheoryPercent = int.Parse(GateBox.Text);
         AppSettings.Save();
         RulesMsg.Text = "Сохранено";
         RulesMsg.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
