@@ -11,8 +11,8 @@ public static class ExamRules
 
     public static string Title(ExamStage s) => s switch
     {
-        ExamStage.InternalTheory => "Внутренний: теория",
-        ExamStage.InternalDriving => "Внутренний: вождение",
+        ExamStage.InternalTheory => "Зачёт: теория",
+        ExamStage.InternalDriving => "Зачёт: вождение",
         ExamStage.GaiTheory => "ГАИ: теория",
         ExamStage.GaiTrack => "ГАИ: площадка",
         ExamStage.GaiCity => "ГАИ: город",
@@ -32,7 +32,6 @@ public static class ExamRules
     /// <summary>Какие этапы должны быть сданы раньше.</summary>
     public static ExamStage[] Prerequisites(ExamStage s) => s switch
     {
-        ExamStage.InternalDriving => new[] { ExamStage.InternalTheory },
         ExamStage.GaiTheory => new[] { ExamStage.InternalTheory, ExamStage.InternalDriving },
         ExamStage.GaiTrack => new[] { ExamStage.GaiTheory },
         ExamStage.GaiCity => new[] { ExamStage.GaiTrack },
@@ -42,7 +41,7 @@ public static class ExamRules
 
 public record CheckItem(string Label, bool Ok, string Detail);
 
-public class StudentProgress
+public record StudentProgress
 {
     public int StudentId { get; init; }
     public string FullName { get; init; } = "";
@@ -82,11 +81,8 @@ public static class ProgressService
         var passed = db.Exams.Where(e => e.StudentId == studentId && e.Passed)
                              .Select(e => e.Stage).ToList().ToHashSet();
         long paid = db.Payments.Where(x => x.StudentId == studentId).Select(x => x.AmountKop).ToList().Sum();
-        ExamStage? next = null;
-        foreach (var st in ExamRules.AllStages)
-            if (!passed.Contains(st)) { next = st; break; }
 
-        return new StudentProgress
+        var p0 = new StudentProgress
         {
             StudentId = s.Id,
             FullName = s.FullName,
@@ -98,10 +94,16 @@ public static class ProgressService
             DrivingRequired = s.Group.Category.DrivingHours,
             MedicalUntil = s.MedicalValidUntil,
             Passed = passed,
-            NextStage = next,
             PriceKop = s.Group.Category.PriceKop,
             PaidKop = paid
         };
+
+        // ближайший этап: первый из тех, к которым курсант уже допущен, иначе первый несданный
+        ExamStage? next = null;
+        foreach (var st in ExamRules.AllStages)
+            if (!p0.Passed.Contains(st) && Checklist(st, p0, DateTime.Today).All(c => c.Ok)) { next = st; break; }
+        next ??= ExamRules.AllStages.Cast<ExamStage?>().FirstOrDefault(st => !p0.Passed.Contains(st!.Value));
+        return p0 with { NextStage = next };
     }
 
     /// <summary>Чек-лист допуска к конкретному этапу на указанную дату экзамена.</summary>
@@ -114,18 +116,17 @@ public static class ProgressService
             bool ok = p.Passed.Contains(pre);
             list.Add(new($"Сдан этап «{ExamRules.Title(pre)}»", ok, $"Не сдан этап «{ExamRules.Title(pre)}»"));
         }
-        if (stage == ExamStage.InternalTheory)
-        {
-            bool ok = p.TheoryDone >= p.TheoryRequired;
-            list.Add(new("Теория отучена", ok,
-                $"Теория: отучено {p.TheoryDone:0.#} из {p.TheoryRequired} ч, не хватает {p.TheoryRequired - p.TheoryDone:0.#} ч"));
-        }
-        if (stage == ExamStage.InternalDriving)
-        {
-            bool ok = p.DrivingDone >= p.DrivingRequired;
-            list.Add(new("Вождение набрано", ok,
-                $"Вождение: набрано {p.DrivingDone:0.#} из {p.DrivingRequired} ч, не хватает {p.DrivingRequired - p.DrivingDone:0.#} ч"));
-        }
+        // Зачёты сдаются параллельно обучению: теоретический после всех часов теории, по вождению после всех часов вождения.
+        // К ГАИ допуск только после всего обучения и обоих зачётов.
+        bool needTheory = stage != ExamStage.InternalDriving;
+        bool needDriving = stage != ExamStage.InternalTheory;
+        int at = 0;
+        if (needTheory)
+            list.Insert(at++, new("Вся теория проведена", p.TheoryDone >= p.TheoryRequired,
+                $"Теория: проведено {p.TheoryDone:0.#} из {p.TheoryRequired} ч, осталось {p.TheoryRequired - p.TheoryDone:0.#} ч"));
+        if (needDriving)
+            list.Insert(at, new("Всё вождение проведено", p.DrivingDone >= p.DrivingRequired,
+                $"Вождение: проведено {p.DrivingDone:0.#} из {p.DrivingRequired} ч, осталось {p.DrivingRequired - p.DrivingDone:0.#} ч"));
         if (AppSettings.Current.RequirePayment)
             list.Add(new("Оплата обучения внесена", p.DebtKop == 0,
                 $"Задолженность по оплате: {p.DebtKop / 100m:N2} BYN"));
