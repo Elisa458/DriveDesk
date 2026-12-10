@@ -1,0 +1,10 @@
+<UserControl x:Class="DriveDesk.Views.AttentionPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Style="{StaticResource Card}" Margin="0,0,0,18">
+        <StackPanel>
+            <TextBlock Text="Требует внимания" Style="{StaticResource H2}"/>
+            <StackPanel x:Name="ItemsPanel" Margin="0,8,0,0"/>
+        </StackPanel>
+    </Border>
+</UserControl>

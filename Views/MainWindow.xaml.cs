@@ -40,6 +40,7 @@ public partial class MainWindow : Window
         UserRole.Text = _roleName;
         NavigationHub.Push = crumb => _nav.Push(crumb);
         NavigationHub.SetTab = crumb => _nav.SetTab(crumb);
+        NavigationHub.Open = OpenTarget;
 
         // логотип ведёт на главную
         LogoPanel.MouseLeftButtonUp += (_, _) => _nav.Reset(_home);
@@ -75,6 +76,7 @@ public partial class MainWindow : Window
             _searchTimer.Stop();
             NavigationHub.Push = null;
             NavigationHub.SetTab = null;
+            NavigationHub.Open = null;
             AppSettings.Changed -= ApplyAnimationSetting;
         };
         Loaded += (_, _) => ApplyAnimationSetting();
@@ -105,7 +107,7 @@ public partial class MainWindow : Window
             Add("groups", "\uE8F1", "Группы", () => new DirectoryPage(new GroupsDef()), "Обучение");
             Add("categories", "\uE8EC", "Категории", () => new DirectoryPage(new CategoriesDef()), "Обучение");
             Add("vehicles", "\uE804", "Автомобили", () => new DirectoryPage(new VehiclesDef()), "Обучение");
-            Add("exams", "\uE8A5", "Экзамены и допуск", () => ExamsTabs(), "Обучение");
+            Add("exams", "\uE8A5", "Зачёты и экзамены", () => ExamsTabs(), "Обучение");
 
             Add("payments", "\uE8C7", "Оплаты и баланс", () => FinanceTabs(), "Финансы");
 
@@ -158,17 +160,17 @@ public partial class MainWindow : Window
     }
 
     // страницы с вкладками: активная вкладка показывается последней хлебной крошкой
-    private static UserControl ExamsTabs(int? focusExamId = null) => new TabsPage("Экзамены и допуск", new[]
+    private static UserControl ExamsTabs(int? focusExamId = null, int tab = 0) => new TabsPage("Зачёты и экзамены", new[]
     {
-        new TabsPage.TabDef("Экзамены", () => new DirectoryPage(new ExamsDef(), focusExamId)),
+        new TabsPage.TabDef("Результаты", () => new DirectoryPage(new ExamsDef(), focusExamId)),
         new TabsPage.TabDef("Допуск", () => new DirectoryPage(new AdmissionDef()))
-    });
+    }, tab);
 
-    private static UserControl FinanceTabs() => new TabsPage("Оплаты и баланс", new[]
+    private static UserControl FinanceTabs(int tab = 0) => new TabsPage("Оплаты и баланс", new[]
     {
         new TabsPage.TabDef("Платежи", () => new DirectoryPage(new PaymentsDef())),
         new TabsPage.TabDef("Баланс", () => new DirectoryPage(new BalanceDef()))
-    });
+    }, tab);
 
     private UIElement MakeNavContent(NavDef d)
     {
@@ -192,6 +194,18 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Открывает раздел по ключу с нужной страницей (используется сквозным поиском).</summary>
+    /// <summary>Ссылки из блока «Требует внимания» на главной.</summary>
+    private void OpenTarget(string target)
+    {
+        switch (target)
+        {
+            case "pending": Go("schedule", () => new SchedulePage(pendingOnly: true)); break;
+            case "admission": Go("exams", () => ExamsTabs(null, 1)); break;
+            case "debts": Go("payments", () => FinanceTabs(1)); break;
+            case "students": Go("students", () => new DirectoryPage(new StudentsDef())); break;
+        }
+    }
+
     private void Go(string key, Func<UserControl> factory)
     {
         var d = _defs.FirstOrDefault(x => x.Key == key);

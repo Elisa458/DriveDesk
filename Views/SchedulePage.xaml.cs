@@ -21,10 +21,11 @@ public partial class SchedulePage : UserControl
     private int? _myStudentId;
     private int? _myInstructorId;
     private DrivingQuota? _quota;
+    private string? _gate;   // причина, по которой запись на вождение пока закрыта
     private int? _myStaffId;
     private readonly bool _ready;
 
-    public SchedulePage(DateTime? focusDate = null, int? selectId = null)
+    public SchedulePage(DateTime? focusDate = null, int? selectId = null, bool pendingOnly = false)
     {
         InitializeComponent();
         _weekStart = Monday(focusDate ?? DateTime.Today);   // переход из поиска: неделя найденного занятия
@@ -48,6 +49,25 @@ public partial class SchedulePage : UserControl
         }
 
         if (role == Role.Instructor) _myStaffId = Session.User.InstructorId;
+
+        // администратору: фильтры по сотруднику, группе и «ждут отметки»
+        if (role == Role.Admin)
+        {
+            AdminFilters.Visibility = Visibility.Visible;
+            using var fdb = new AppDbContext();
+            var staff = new List<Option> { new("", "Все сотрудники") };
+            staff.AddRange(fdb.Instructors.OrderBy(i => i.FullName).ToList()
+                .Select(i => new Option(i.Id.ToString(), (i.Kind == StaffKind.Teacher ? "Преподаватель · " : "") + i.FullName)));
+            StaffFilter.ItemsSource = staff;
+            StaffFilter.SelectedIndex = 0;
+
+            var groups = new List<Option> { new("", "Все группы") };
+            groups.AddRange(fdb.Groups.OrderBy(g => g.Name).ToList().Select(g => new Option(g.Name, g.Name)));
+            GroupFilter.ItemsSource = groups;
+            GroupFilter.SelectedIndex = 0;
+
+            PendingOnly.IsChecked = pendingOnly;
+        }
 
         _ready = true;
         Render();
@@ -74,7 +94,11 @@ public partial class SchedulePage : UserControl
         RangeText.Text = $"{from:dd.MM} – {to.AddDays(-1):dd.MM.yyyy}";
         ThisWeekBtn.IsEnabled = from != Monday(DateTime.Today);   // уже на текущей неделе: кнопка не нужна
 
-        if (_myStudentId != null) _quota = LessonService.GetQuota(_myStudentId.Value);
+        if (_myStudentId != null)
+        {
+            _quota = LessonService.GetQuota(_myStudentId.Value);
+            _gate = LessonService.DrivingGateMessage(_myStudentId.Value);
+        }
 
         var all = LessonService.LoadRange(from, to);
         IEnumerable<LessonItem> shown = TypeFilter.SelectedIndex switch
@@ -84,6 +108,14 @@ public partial class SchedulePage : UserControl
             _ => all
         };
         var list = shown.ToList();
+
+        // фильтры администратора
+        if (StaffFilter.SelectedValue is string sf && int.TryParse(sf, out var staffId))
+            list = list.Where(l => l.InstructorId == staffId).ToList();
+        if (GroupFilter.SelectedValue is string gf && gf.Length > 0)
+            list = list.Where(l => l.IsSession ? l.GroupsText.Split(", ").Contains(gf) : l.GroupName == gf).ToList();
+        if (PendingOnly.IsChecked == true)
+            list = list.Where(l => l.Status == LessonStatus.Planned && l.Start <= DateTime.Now).ToList();
 
         _items.Clear();
         _cards.Clear();
@@ -167,6 +199,18 @@ public partial class SchedulePage : UserControl
                 btn.IsEnabled = false;
                 btn.ToolTip = "За вами не закреплён инструктор";
             }
+            else if (_gate != null)
+            {
+                btn.IsEnabled = false;
+                btn.ToolTip = _gate;
+                info = new TextBlock
+                {
+                    Text = "Запись откроется после части теории",
+                    Style = (Style)FindResource("Caption"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 12, 0)
+                };
+            }
             else
             {
                 // сколько свободных окон по часу у инструктора в этот день
@@ -231,6 +275,12 @@ public partial class SchedulePage : UserControl
         var typeName = it.Type == LessonType.Theory ? "Теория" : "Вождение";
 
         var stack = new StackPanel();
+
+        // цветная полоска типа занятия: вождение жёлтая, теория синяя
+        var typeBar = new Border { Height = 4, Width = 34, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 8) };
+        typeBar.SetResourceReference(Border.BackgroundProperty, it.Type == LessonType.Theory ? "InfoBrush" : "AccentBrush");
+        stack.Children.Add(typeBar);
+
         var head = new DockPanel();
         var (statusText, statusBrush) = StatusInfo(it);
         var status = new TextBlock { Text = statusText, FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
@@ -240,12 +290,15 @@ public partial class SchedulePage : UserControl
         head.Children.Add(new TextBlock { Text = $"{it.Start:HH:mm}–{it.End:HH:mm}", FontWeight = FontWeights.Bold, FontSize = 15 });
         stack.Children.Add(head);
 
-        stack.Children.Add(new TextBlock
+        var typeLabel = new TextBlock
         {
-            Text = $"{typeName} · {it.DurationMin} мин" + (it.IsExtra ? " · доп." : ""),
-            Style = (Style)FindResource("Caption"),
+            Text = $"{typeName.ToUpper()} · {it.DurationMin} мин" + (it.IsExtra ? " · ДОП." : ""),
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 3, 0, 6)
-        });
+        };
+        typeLabel.SetResourceReference(TextBlock.ForegroundProperty, it.Type == LessonType.Theory ? "InfoBrush" : "AccentTextBrush");
+        stack.Children.Add(typeLabel);
 
         if (it.IsSession)
             stack.Children.Add(new TextBlock
@@ -362,6 +415,7 @@ public partial class SchedulePage : UserControl
     private void Next_Click(object sender, RoutedEventArgs e) { _weekStart = _weekStart.AddDays(7); Render(); }
     private void Today_Click(object sender, RoutedEventArgs e) { _weekStart = Monday(DateTime.Today); Render(); }
     private void Filter_Changed(object sender, SelectionChangedEventArgs e) { if (_ready) Render(); }
+    private void Pending_Changed(object sender, RoutedEventArgs e) { if (_ready) Render(); }
 
     // ---------- действия ----------
     private void Add_Click(object sender, RoutedEventArgs e) => OpenDialog(null, null);
