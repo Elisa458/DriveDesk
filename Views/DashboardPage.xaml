@@ -12,17 +12,21 @@
         <StackPanel>
             <TextBlock x:Name="Greeting" Style="{StaticResource H1}"/>
             <TextBlock x:Name="SubGreeting" Style="{StaticResource Caption}" Margin="0,4,0,20"/>
+            <local:AttentionPanel xmlns:local="clr-namespace:DriveDesk.Views"/>
         </StackPanel>
 
         <UniformGrid x:Name="Cards" Grid.Row="1" Rows="1" Margin="-6,0"/>
 
         <TextBlock Grid.Row="2" Text="Ближайшие занятия" Style="{StaticResource H2}" Margin="0,26,0,12"/>
 
+        <TextBlock x:Name="NoUpcoming" Grid.Row="3" Text="Ближайших занятий пока нет." Style="{StaticResource Caption}"
+                   FontSize="14" Visibility="Collapsed"/>
+
         <DataGrid x:Name="LessonsGrid" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Дата и время" Binding="{Binding When}" Width="150"/>
                 <DataGridTextColumn Header="Тип" Binding="{Binding Type}" Width="100"/>
-                <DataGridTextColumn Header="Курсант / группы" Binding="{Binding Student}" Width="2*">
+                <DataGridTextColumn Header="Группы" Binding="{Binding Student}" Width="2*">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
                             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>

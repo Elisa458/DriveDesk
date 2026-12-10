@@ -134,7 +134,10 @@ public partial class DashboardPage : UserControl
                 Instructor = s.Teacher.FullName,
                 Duration = $"{s.DurationMin} мин"
             }));
-        LessonsGrid.ItemsSource = upcoming.OrderBy(x => x.StartTime).Take(10).Select(x => x.Row).ToList();
+        var upcomingRows = upcoming.OrderBy(x => x.StartTime).Take(10).Select(x => x.Row).ToList();
+        LessonsGrid.ItemsSource = upcomingRows;
+        LessonsGrid.Visibility = upcomingRows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        NoUpcoming.Visibility = upcomingRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         // инструктору не нужна колонка «Инструктор»: все занятия его
         if (u.Role == Role.Instructor) LessonsGrid.Columns[3].Visibility = Visibility.Collapsed;
