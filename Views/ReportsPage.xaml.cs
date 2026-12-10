@@ -21,6 +21,19 @@ public partial class ReportsPage : UserControl
     public ReportsPage()
     {
         InitializeComponent();
+
+        bool isTeacher = false;
+        if (Session.User?.Role == Role.Instructor && Session.User.InstructorId is int staffId)
+        {
+            using var db = new AppDbContext();
+            isTeacher = db.Instructors
+                .Where(i => i.Id == staffId)
+                .Select(i => i.Kind == StaffKind.Teacher)
+                .FirstOrDefault();
+        }
+
+        StudentProgressCard.Visibility = isTeacher ? Visibility.Collapsed : Visibility.Visible;
+
         var u = Session.User!;
 
         using (var db = new AppDbContext())
