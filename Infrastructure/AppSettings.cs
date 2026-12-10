@@ -8,7 +8,7 @@ public class AppSettings
 {
     public string Theme { get; set; } = "Dark";
     public bool AnimationsEnabled { get; set; } = true;
-    public int MinStudentAge { get; set; } = 14;
+    public int MinStudentAge { get; set; } = 18;
     public int CancelHours { get; set; } = 12;
     public bool RequirePayment { get; set; } = true;          // для допуска к экзамену нужна полная оплата
     public int DrivingAfterTheoryPercent { get; set; } = 50;  // вождение открывается после этой доли часов теории
