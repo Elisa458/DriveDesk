@@ -26,6 +26,15 @@
                 </StackPanel>
             </Border>
 
+            <Border x:Name="DataCard" Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Проверка данных" Style="{StaticResource H2}"/>
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Text="Ищет несоответствия порядку обучения: зачёты и экзамены без нужных часов или предыдущих этапов, вождение раньше порога теории."/>
+                    <Button Content="Проверить данные" Click="CheckData_Click" HorizontalAlignment="Left" Margin="0,14,0,0"/>
+                </StackPanel>
+            </Border>
+
             <Border x:Name="RulesCard" Style="{StaticResource Card}" Visibility="Collapsed">
                 <StackPanel>
                     <TextBlock Text="Правила школы" Style="{StaticResource H2}"/>
@@ -33,6 +42,8 @@
                     <TextBox x:Name="MinAgeBox" Width="90" MaxLength="2" HorizontalAlignment="Left" PreviewTextInput="Digits_Input"/>
                     <TextBlock Text="Отмена занятия курсантом не позднее чем за (часов, от 1 до 72)" Style="{StaticResource Caption}" Margin="0,14,0,6"/>
                     <TextBox x:Name="CancelHoursBox" Width="90" MaxLength="2" HorizontalAlignment="Left" PreviewTextInput="Digits_Input"/>
+                    <TextBlock Text="Запись на вождение открывается после части теории (% часов, от 0 до 100)" Style="{StaticResource Caption}" Margin="0,14,0,6"/>
+                    <TextBox x:Name="GateBox" Width="90" MaxLength="3" HorizontalAlignment="Left" PreviewTextInput="Digits_Input"/>
                     <CheckBox x:Name="RequirePaymentBox" Content="Для допуска к экзамену нужна полная оплата обучения" Margin="0,16,0,0"
                               Checked="Pay_Changed" Unchecked="Pay_Changed"/>
                     <Button Content="Сохранить" Click="SaveRules_Click" HorizontalAlignment="Left" Margin="0,16,0,0"/>
