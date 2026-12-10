@@ -103,10 +103,30 @@ public partial class StudentCardPage : UserControl
             $"{p.TheoryDone:0.#}/{p.TheoryRequired}", "Теория, часы", "InfoBrush"));
         Rings.Children.Add(ProgressRings.Make(this, p.DrivingDone / Math.Max(1, p.DrivingRequired),
             $"{p.DrivingDone:0.#}/{p.DrivingRequired}", "Вождение, часы", "AccentBrush"));
-        int stages = ExamRules.AllStages.Length;
-        Rings.Children.Add(ProgressRings.Make(this, (double)p.Passed.Count / stages,
-            $"{p.Passed.Count}/{stages}", "Экзамены сданы", "SuccessBrush"));
+        int creditsPassed = new[] { ExamStage.InternalTheory, ExamStage.InternalDriving }.Count(s => p.Passed.Contains(s));
+        int gaiPassedCount = new[] { ExamStage.GaiTheory, ExamStage.GaiTrack, ExamStage.GaiCity }.Count(s => p.Passed.Contains(s));
+        Rings.Children.Add(ProgressRings.Make(this, creditsPassed / 2.0, $"{creditsPassed}/2", "Зачёты сданы", "SuccessBrush"));
+        Rings.Children.Add(ProgressRings.Make(this, gaiPassedCount / 3.0, $"{gaiPassedCount}/3", "Экзамены ГАИ", "SuccessBrush"));
         Anim.Cascade(Rings.Children.OfType<FrameworkElement>(), 80);
+
+        // ----- путь к экзамену: три шага, каждый открывается после предыдущего -----
+        StepsPanel.Children.Clear();
+        bool theoryDone = p.TheoryDone >= p.TheoryRequired;
+        bool drivingDone = p.DrivingDone >= p.DrivingRequired;
+        bool creditTheory = p.Passed.Contains(ExamStage.InternalTheory);
+        bool creditDriving = p.Passed.Contains(ExamStage.InternalDriving);
+        bool trainingDone = theoryDone && drivingDone && creditTheory && creditDriving;
+        int gaiPassed = new[] { ExamStage.GaiTheory, ExamStage.GaiTrack, ExamStage.GaiCity }.Count(s => p.Passed.Contains(s));
+        bool gaiDone = gaiPassed == 3;
+
+        // обучение и зачёты идут параллельно; экзамены ГАИ открываются только после всего этого
+        AddStep(1, "Обучение и зачёты",
+                $"Теория {p.TheoryDone:0.#} из {p.TheoryRequired} ч · зачёт: {(creditTheory ? "сдан" : "не сдан")}\n" +
+                $"Вождение {p.DrivingDone:0.#} из {p.DrivingRequired} ч · зачёт: {(creditDriving ? "сдан" : "не сдан")}",
+                trainingDone ? StepState.Done : StepState.Current, null);
+        AddStep(2, "Экзамены ГАИ", $"Теория, площадка, город: сдано {gaiPassed} из 3",
+                gaiDone ? StepState.Done : trainingDone ? StepState.Current : StepState.Locked,
+                "откроется после всего обучения и обоих зачётов");
 
         // ----- допуск -----
         CheckPanel.Children.Clear();
@@ -120,7 +140,8 @@ public partial class StudentCardPage : UserControl
         {
             admitted = d.Checklist.All(c => c.Ok);
             string title = ExamRules.Title(p.NextStage.Value);
-            AdmissionTitle.Text = admitted ? $"Допущен к экзамену «{title}»" : $"Следующий этап: «{title}». Допуска пока нет";
+            string what = p.NextStage.Value is ExamStage.InternalTheory or ExamStage.InternalDriving ? "зачёту" : "экзамену";
+            AdmissionTitle.Text = admitted ? $"Допущен к {what} «{title}»" : $"Следующий этап: «{title}». Допуска к {what} пока нет";
             AdmissionTitle.SetResourceReference(TextBlock.ForegroundProperty, admitted ? "SuccessBrush" : "AccentTextBrush");
 
             foreach (var c in d.Checklist)
@@ -150,15 +171,18 @@ public partial class StudentCardPage : UserControl
             if (d.NextLessonStart is { } nl)
             {
                 string day = nl.Date == now.Date ? "сегодня" : nl.Date == now.Date.AddDays(1) ? "завтра" : nl.ToString("dd.MM");
-                AddSideLine($"Ближайшее занятие {day} в {nl:HH:mm} ({d.NextLessonType}), инструктор — {d.NextLessonInstructor}", "InfoBrush");
+                AddSideLine($"Ближайшее занятие {day} в {nl:HH:mm} ({d.NextLessonType}), {(d.NextLessonType == "теория" ? "преподаватель" : "инструктор")} — {d.NextLessonInstructor}", "InfoBrush");
             }
-            else AddSideLine("Запланированных занятий нет. Запишитесь в разделе «Моё расписание».", "MutedBrush");
+            else AddSideLine("Ближайших занятий пока нет. Запишитесь в разделе «Моё расписание».", "MutedBrush");
 
-            AddSideLine(d.Quota.RemainingMin >= LessonService.MinDuration
+            var gate = LessonService.DrivingGateMessage(_studentId);
+            if (gate != null) AddSideLine(gate, "AccentTextBrush");
+
+            if (gate == null) AddSideLine(d.Quota.RemainingMin >= LessonService.MinDuration
                     ? $"Осталось записаться на вождение: {d.Quota.RemainingMin / 60.0:0.#} из {d.Quota.RequiredMin / 60.0:0.#} ч"
                     : "Программа вождения полностью запланирована. Дополнительные занятия оформляет администратор.",
                 d.Quota.RemainingMin >= LessonService.MinDuration ? "InfoBrush" : "SuccessBrush");
-            if (admitted) AddSideLine("Для назначения даты экзамена обратитесь к администратору автошколы.", "SuccessBrush");
+            if (admitted) AddSideLine("Для записи на зачёт или экзамен обратитесь к администратору автошколы.", "SuccessBrush");
             if (d.Remarks.Count > 0)
                 AddSideLine($"Замечание инструктора ({d.Remarks[0].Date:dd.MM}): {d.Remarks[0].Text}", "InfoBrush");
         }
@@ -220,6 +244,59 @@ public partial class StudentCardPage : UserControl
     }
 
     // ---------- вспомогательное ----------
+    private enum StepState { Done, Current, Locked }
+
+    private void AddStep(int number, string title, string detail, StepState state, string? lockedHint)
+    {
+        var row = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        string brush = state switch { StepState.Done => "SuccessBrush", StepState.Current => "AccentBrush", _ => "LineBrush" };
+        var circle = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), HorizontalAlignment = HorizontalAlignment.Left };
+        circle.SetResourceReference(Border.BackgroundProperty, brush);
+        circle.Child = new TextBlock
+        {
+            Text = state == StepState.Done ? "✓" : number.ToString(),
+            FontWeight = FontWeights.Bold,
+            Foreground = state == StepState.Locked ? null : System.Windows.Media.Brushes.Black,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        if (state == StepState.Locked)
+            ((TextBlock)circle.Child).SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+
+        var texts = new StackPanel();
+        var titleBlock = new TextBlock { Text = title, FontWeight = FontWeights.SemiBold };
+        if (state == StepState.Locked) titleBlock.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        texts.Children.Add(titleBlock);
+        texts.Children.Add(new TextBlock
+        {
+            Text = state == StepState.Locked && lockedHint != null ? $"{detail} · {lockedHint}" : detail,
+            Style = (Style)FindResource("Caption"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 2, 0, 0)
+        });
+
+        var status = new TextBlock
+        {
+            Text = state switch { StepState.Done => "Пройден", StepState.Current => "Сейчас", _ => "Закрыт" },
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        status.SetResourceReference(TextBlock.ForegroundProperty,
+            state switch { StepState.Done => "SuccessBrush", StepState.Current => "AccentTextBrush", _ => "MutedBrush" });
+
+        Grid.SetColumn(texts, 1);
+        Grid.SetColumn(status, 2);
+        row.Children.Add(circle);
+        row.Children.Add(texts);
+        row.Children.Add(status);
+        StepsPanel.Children.Add(row);
+    }
+
     private void AddAction(string text, RoutedEventHandler handler)
     {
         var b = new Button { Content = text, Margin = new Thickness(8, 0, 0, 0) };
