@@ -5,7 +5,7 @@
         <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,14,0">
 
             <!-- 1. Карточка прогресса -->
-            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+            <Border x:Name="StudentProgressCard" Style="{StaticResource Card}" Margin="0,0,0,16">
                 <StackPanel>
                     <TextBlock Text="Карточка прогресса курсанта" Style="{StaticResource H2}"/>
                     <TextBlock Text="Часы, допуск к экзаменам, результаты экзаменов и проведённые занятия."
@@ -59,7 +59,7 @@
             <!-- 3. Загрузка инструкторов -->
             <Border x:Name="LoadCard" Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="Загрузка инструкторов за месяц" Style="{StaticResource H2}"/>
+                    <TextBlock Text="Мой отчет за месяц" Style="{StaticResource H2}"/>
                     <TextBlock Text="Проведённые, запланированные и отменённые занятия, часы вождения и теории."
                                Style="{StaticResource Caption}" Margin="0,6,0,14"/>
                     <StackPanel Orientation="Horizontal">

@@ -5,6 +5,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -35,8 +36,24 @@
             <Button x:Name="CancelBtn" Content="Отменить занятие" Click="Cancel_Click" ToolTipService.ShowOnDisabled="True"/>
         </StackPanel>
 
+        <!-- Фильтры администратора и легенда цветов -->
+        <WrapPanel x:Name="AdminFilters" Grid.Row="2" Margin="0,0,0,10" Visibility="Collapsed">
+            <ComboBox x:Name="StaffFilter" Width="230" Margin="0,0,10,6" ItemTemplate="{StaticResource OptionTemplate}"
+                      SelectedValuePath="Key" SelectionChanged="Filter_Changed"/>
+            <ComboBox x:Name="GroupFilter" Width="160" Margin="0,0,14,6" ItemTemplate="{StaticResource OptionTemplate}"
+                      SelectedValuePath="Key" SelectionChanged="Filter_Changed"/>
+            <CheckBox x:Name="PendingOnly" Content="Ждут отметки" VerticalAlignment="Center" Margin="0,0,22,6"
+                      Checked="Pending_Changed" Unchecked="Pending_Changed"/>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+                <Border Width="14" Height="14" CornerRadius="3" Background="{DynamicResource AccentBrush}" Margin="0,0,6,0"/>
+                <TextBlock Text="Вождение" Style="{StaticResource Caption}" Margin="0,0,16,0"/>
+                <Border Width="14" Height="14" CornerRadius="3" Background="{DynamicResource InfoBrush}" Margin="0,0,6,0"/>
+                <TextBlock Text="Теория" Style="{StaticResource Caption}"/>
+            </StackPanel>
+        </WrapPanel>
+
         <!-- Полоса прокрутки у правого края; панель деталей закреплена и не прокручивается -->
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="3">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="Week" Margin="0,0,12,0"/>
             </ScrollViewer>
