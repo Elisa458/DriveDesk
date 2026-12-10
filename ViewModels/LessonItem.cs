@@ -24,4 +24,7 @@ public class LessonItem
     public int SessionId { get; init; }
     public string Topic { get; init; } = "";
     public string GroupsText { get; init; } = "";
+
+    /// <summary>Группа курсанта (для занятий по вождению), нужна для фильтра расписания.</summary>
+    public string GroupName { get; init; } = "";
 }
