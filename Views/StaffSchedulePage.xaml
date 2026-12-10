@@ -38,10 +38,11 @@
                             <DataGridTextColumn Header="Причина" Binding="{Binding Reason}" Width="2*"/>
                         </DataGrid.Columns>
                     </DataGrid>
-                    <TextBlock x:Name="NoBlocks" Text="Блокировок нет." Style="{StaticResource Caption}"
+                    <TextBlock x:Name="NoBlocks" Text="Исключений в графике пока нет." Style="{StaticResource Caption}"
                                Margin="0,8,0,0" Visibility="Collapsed"/>
                 </StackPanel>
             </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
+
