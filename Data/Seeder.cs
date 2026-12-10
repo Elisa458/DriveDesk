@@ -97,7 +97,7 @@ public static class Seeder
                 Group = g,
                 Instructor = InstructorFor(i, groupOf[i]),
                 EnrollDate = g.StartDate,
-                MedicalValidUntil = today.AddMonths(rng.Next(-1, 13))
+                MedicalValidUntil = today.AddMonths(rng.Next(3, 15))
             };
         }).ToList();
 
@@ -156,17 +156,8 @@ public static class Seeder
             });
         }
 
+        // Экзамены не засеваются: зачёты и ГАИ доступны только после полного обучения, их добавляет администратор.
         var exams = new List<Exam>();
-        for (int i = 0; i < 12; i++)
-        {
-            int score = 12 + rng.Next(0, 9);
-            bool ok = score >= 18;
-            exams.Add(new Exam { Student = students[i], Stage = ExamStage.InternalTheory, Date = today.AddDays(-rng.Next(5, 30)), Score = score, Passed = ok, Attempt = 1 });
-            if (!ok)
-                exams.Add(new Exam { Student = students[i], Stage = ExamStage.InternalTheory, Date = today.AddDays(-rng.Next(1, 4)), Score = 19, Passed = true, Attempt = 2 });
-        }
-        for (int i = 0; i < 3; i++)
-            exams.Add(new Exam { Student = students[i], Stage = ExamStage.GaiTheory, Date = today.AddDays(-rng.Next(1, 5)), Score = 18 + i, Passed = true, Attempt = 1 });
 
         db.Categories.AddRange(cats);
         db.Groups.AddRange(groups);
@@ -214,25 +205,31 @@ public static class Seeder
         db.SaveChanges();
     }
 
-    /// <summary>Тестовые занятия теории (один раз): ПДД для каждой группы и «Первая помощь» сразу для нескольких групп.</summary>
+    /// <summary>
+    /// Тестовые занятия теории (один раз). Для каждой группы проведено больше половины часов теории
+    /// (иначе курсанты не могли бы записаться на вождение), плюс несколько будущих занятий.
+    /// В единственной аудитории три занятия в день: 15:30, 17:00 и 18:30, пересечений нет.
+    /// </summary>
     public static void SeedTheory(AppDbContext db)
     {
         if (db.TheorySessions.Any()) return;
         if (db.AuditLogs.Any(a => a.Action == "SeedTheory")) return;
 
         var teachers = db.Instructors.Where(i => i.Kind == StaffKind.Teacher).OrderBy(i => i.Id).ToList();
-        var groups = db.Groups.OrderBy(g => g.Id).ToList();
+        var groups = db.Groups.Include(g => g.Category).OrderBy(g => g.Id).ToList();
         if (teachers.Count == 0 || groups.Count == 0) return;
 
         var today = DateTime.Today;
         var now = DateTime.Now;
-        var teacher = teachers[0];
         var medic = teachers.Count > 1 ? teachers[1] : teachers[0];
         string[] topics =
         {
             "ПДД: дорожные знаки", "ПДД: проезд перекрёстков", "ПДД: обгон и опережение",
             "Основы безопасного управления", "ПДД: остановка и стоянка", "ПДД: сигналы и маневрирование"
         };
+        var slots = new[] { TimeSpan.FromHours(15.5), TimeSpan.FromHours(17), TimeSpan.FromHours(18.5) };
+        var used = new Dictionary<DateTime, int>();
+        var list = new List<TheorySession>();
 
         TheorySession Make(Instructor t, string topic, DateTime start, IEnumerable<StudyGroup> gs) => new()
         {
@@ -244,18 +241,52 @@ public static class Seeder
             Groups = gs.Select(g => new TheorySessionGroup { Group = g }).ToList()
         };
 
-        // все занятия в 17:00 и в разные дни: аудитория одна, пересечений нет
-        var wd = Enumerable.Range(-20, 40).Select(i => today.AddDays(i))
-                           .Where(x => x.DayOfWeek != DayOfWeek.Saturday && x.DayOfWeek != DayOfWeek.Sunday).ToList();
-        int t0 = wd.FindIndex(x => x >= today);
-        var list = new List<TheorySession>();
+        // ближайший будний день со свободным окном в аудитории
+        bool TryPlace(DateTime from, DateTime until, out DateTime start)
+        {
+            for (var day = from.Date; day <= until.Date; day = day.AddDays(1))
+            {
+                if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) continue;
+                used.TryGetValue(day, out int n);
+                if (n >= slots.Length) continue;
+                used[day] = n + 1;
+                start = day + slots[n];
+                return true;
+            }
+            start = default;
+            return false;
+        }
+
+        // «Первая помощь»: одно занятие сразу для нескольких групп, ведёт отдельный преподаватель
+        var bGroups = groups.Where(g => g.Category.Code == "B").ToList();
+        if (bGroups.Count > 0)
+        {
+            if (TryPlace(today.AddDays(-14), today.AddDays(-4), out var s1)) list.Add(Make(medic, "Первая помощь", s1, bGroups));
+            if (TryPlace(today.AddDays(8), today.AddDays(25), out var s2)) list.Add(Make(medic, "Первая помощь", s2, bGroups));
+        }
+
         for (int gi = 0; gi < groups.Count; gi++)
         {
-            list.Add(Make(teacher, topics[gi % topics.Length], wd[t0 - 8 + gi].AddHours(17), new[] { groups[gi] }));
-            list.Add(Make(teacher, topics[(gi + 1) % topics.Length], wd[t0 + 1 + gi].AddHours(17), new[] { groups[gi] }));
+            var g = groups[gi];
+            var teacher = teachers[gi % teachers.Count];
+
+            // прошедшие занятия после начала обучения группы: больше половины часов теории
+            int need = (int)Math.Ceiling(g.Category.TheoryHours * 0.5 * 60 / 90.0) + 2;
+            var cursor = g.StartDate.Date.AddDays(1);
+            for (int i = 0; i < need && TryPlace(cursor, today.AddDays(-3), out var start); i++)
+            {
+                list.Add(Make(teacher, topics[(gi + i) % topics.Length], start, new[] { g }));
+                cursor = start.Date.AddDays(1);
+            }
+
+            // будущие занятия
+            cursor = today.AddDays(1);
+            for (int i = 0; i < 4 && TryPlace(cursor, today.AddDays(40), out var start); i++)
+            {
+                list.Add(Make(teacher, topics[(gi + i + 2) % topics.Length], start, new[] { g }));
+                cursor = start.Date.AddDays(2);
+            }
         }
-        list.Add(Make(medic, "Первая помощь", wd[t0 - 1].AddHours(17), groups.Where((g, i) => i is 1 or 2 or 3)));
-        list.Add(Make(medic, "Первая помощь", wd[t0 + 8].AddHours(17), groups.Where((g, i) => i is 0 or 4 or 5)));
 
         db.TheorySessions.AddRange(list);
         db.AuditLogs.Add(new AuditLog { Action = "SeedTheory", Entity = "Lesson", Details = "Тестовые занятия теории", Timestamp = DateTime.Now });

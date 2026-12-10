@@ -422,8 +422,8 @@ public class ExamsDef : DirectoryDef
 {
     public override string? FilterPath => "Result";
     public override string FilterAll => "Любой результат";
-    public override string ItemName => "результат экзамена";
-    public override string NewTitle => "Результат экзамена";
+    public override string ItemName => "результат зачёта или экзамена";
+    public override string NewTitle => "Результат зачёта или экзамена";
     public override string EditTitle => "Редактирование результата";
 
     public override IReadOnlyList<Col> Columns { get; } = new List<Col>
@@ -448,8 +448,8 @@ public class ExamsDef : DirectoryDef
             return new List<FormField>
             {
                 new("StudentId", "Курсант", FieldKind.Combo, "", Rules.Selected, options: students),
-                new("Stage", "Этап экзамена", FieldKind.Combo, "", Rules.Selected, options: stages),
-                new("Date", "Дата экзамена", FieldKind.Date, Today, Rules.Date, hint: "дд.мм.гггг"),
+                new("Stage", "Зачёт или экзамен", FieldKind.Combo, "", Rules.Selected, options: stages),
+                new("Date", "Дата", FieldKind.Date, Today, Rules.Date, hint: "дд.мм.гггг"),
                 new("Score", "Баллы", FieldKind.Int, "", s => Rules.IntRange(s, 0, 100),
                     hint: "теория 0–20, практика 0–100"),
             };
